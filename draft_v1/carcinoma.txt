@@ -208,7 +208,11 @@ Time is discrete. At each step, the transition probabilities T are evaluated usi
 Conditional on these probabilities, cells make their transitions independently of each other. Dependence between steps comes only through the updated counts
 
 Let's take the initial state si 
+Indicator_i_1_k = 1 if cell k goes froms state si to state s1 in the transition, 0 otherwise
 Let Indicator_i_k = (Indicator_i_1_k, Indicator_i_2_k, ..., Indicator_i_m_k) ~ Multinomial(1, (T(si,s1), T(si,s2), ..., T(si,sm))) where m is the number of states. k=1,2,...,Ni*(t, Ni^(t-1), Ni*(t-1), si) i.e this is the kth indicator of cell with innitial stat si
+What I did with Indicator_i_k is basically a clever trick where the only element that is 1 is the state that the cell transitioned to and all other elements are 0.
+Adding Indicator_i_k over k basically gives us how many cell of each state exist after a time step given innitially they were from si
+Adding Sum_Indicator_i over i basically gives us how many cell of each state exist after a time step irrespective of their innitial state
 Sum_Indicator_i = Sum of Indicator_i_k over all k = (Sum_Indicator_i_1, Sum_Indicator_i_2, ..., Sum_Indicator_i_m) ~ Multinomial(Ni*(t, Ni^(t-1), Ni*(t-1), si), (T(si,s1), T(si,s2), ..., T(si,sm)))
 Sum_Indicator_i is independent wrt i
 
@@ -353,3 +357,4 @@ Goal with the simulation:-
 - Optimize the treatment schedule to maximize the effectiveness of the therapy while minimizing harm to healthy tissue.
 - Understand the dynamics of tumor growth and response to treatment, which can inform future therapeutic strategies and improve patient outcomes.
 - Predict the response to different treatment scenarios and identify the most effective approaches and mix of drugs for a given tumor type and patient profile.
+- Make it adapt from new reading as the treatment progresses. So it is not a static model. It is a dynamic model that learns from the tumor's response to treatment and adjusts its predictions accordingly. This is probably the hardest to model
