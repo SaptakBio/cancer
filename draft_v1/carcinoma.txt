@@ -333,6 +333,39 @@ But this has another issue. That is, even after the treatment is stopped, and th
 
 TODO:When cell die, they release harmful chemicals that can affect the probabilities. Consider it in future 
 
+For all of the above to work we need concentration and diffusion rates throughout the tumour mass. We take the following approach to get it:-
+
+I am taking away the innitial assumtion of ``That is the blood flow is only a function of the distance from the center of the tumor and distance from the edge``
+Now Concentration is a fuction of both the 
+1) Inspiration from PK/PD model:-
+C(t) = Concentration of each substance in blood stream in time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+     = (C1(t), C2(t), ..., Cn(t)) where n is the number of substances.
+dC/dt = (dC1/dt, dC2/dt, ..., dCn/dt) 
+      = (R1(t)/AV1-k1*C1(t), R2(t)/AV2-k2*C2(t), ..., Rn(t)/AVn-kn*Cn(t))
+Where Ri(t) is the rate of administration of substance i at time t, AVi is the apparent volume of distribution of substance i, and ki is the elimination rate constant of substance i. This is a standard PK model. We can use more complex models if needed but this should be good enough for now
+I am assuming the elements to be independent of each other because unless we have a specific reason to believe that they are dependent, it is reasonable to assume independence
+
+The body is not homogenous so we introduce two new component. 
+- Central component: Blood and highly perpused tissues.The concentration here is represented by Cc(t)
+- Peripheral component: Less perfused tissues. The concentration here is represented by Cp(t)
+
+Cc(t) = Concentration of each substance in central component at time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+      = (Cc1(t), Cc2(t), ..., Ccn(t)) where n is the number of substances.
+Cp(t) = Concentration of each substance in peripheral component at time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+      = (Cp1(t), Cp2(t), ..., Cpn(t)) where n is the number of substances.
+
+Ac(t) = Amount of each substance in central component at time t. It is a vector of amounts. It includes the drug, its metabolites, and any other relevant substances. 
+      = (Ac1(t), Ac2(t), ..., Acn(t)) where n is the number of substances.
+      = (Cc1(t)*AVc1, Cc2(t)*AVc2, ..., Ccn(t)*AVcn) where n is the number of substances.
+Ap(t) = Apparent volume of distribution of peripheral component
+      = (Ap1(t), Ap2(t), ..., Apn(t)) where n is the number of substances.
+      = (Cp1(t)*AVp1, Cp2(t)*AVp2, ..., Cpn(t)*AVpn) where n is the number of substances.
+
+You can get Cc and Cp from Ac and Ap
+
+dAc/dt = (dAc1/dt, dAc2/dt, ..., dAcn/dt) 
+       = (Ri(t)-k10_1*Ac1(t)-k12_1*Ac1(t)+k21_1*Ap1(t), Ri(t)-k2*Ac2(t)-k12*Ac2(t)+k21*Ap2(t), ..., Ri(t)-kn*Acn(t)-k12*Acn(t)+k21*Acn(t)) 
+2) 
 Cell to volume:-
 
 Vi_total(t) = Ni*(t) * (Volume of individual cancer cell+Necessary packing) + Ni^(t) * (Volume of individual healthy cell+Necessary packing) + Ri(t) + Si(t) + Ei(t)
