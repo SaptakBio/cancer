@@ -338,7 +338,7 @@ For all of the above to work we need concentration and diffusion rates throughou
 I am taking away the innitial assumtion of ``That is the blood flow is only a function of the distance from the center of the tumor and distance from the edge``
 Now Concentration is a fuction of both the 
 1) Inspiration from PK/PD model:-
-C(t) = Concentration of each substance in blood stream in time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+C(t) = Concentration of each substance in blood stream in time t. It is a vector of concentrations. It includes the drug,oxygen,nutrients and any other relevant substances. 
      = (C1(t), C2(t), ..., Cn(t)) where n is the number of substances.
 dC/dt = (dC1/dt, dC2/dt, ..., dCn/dt) 
       = (R1(t)/AV1-k1*C1(t), R2(t)/AV2-k2*C2(t), ..., Rn(t)/AVn-kn*Cn(t))
@@ -349,23 +349,107 @@ The body is not homogenous so we introduce two new component.
 - Central component: Blood and highly perpused tissues.The concentration here is represented by Cc(t)
 - Peripheral component: Less perfused tissues. The concentration here is represented by Cp(t)
 
-Cc(t) = Concentration of each substance in central component at time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+Cc(t) = Concentration of each substance in central component at time t. It is a vector of concentrations. It includes the drug,oxygen,nutrients and any other relevant substances. 
       = (Cc1(t), Cc2(t), ..., Ccn(t)) where n is the number of substances.
-Cp(t) = Concentration of each substance in peripheral component at time t. It is a vector of concentrations. It includes the drug, its metabolites, and any other relevant substances. 
+Cp(t) = Concentration of each substance in peripheral component at time t. It is a vector of concentrations. It includes the drug,oxygen,nutrients and any other relevant substances. 
       = (Cp1(t), Cp2(t), ..., Cpn(t)) where n is the number of substances.
 
-Ac(t) = Amount of each substance in central component at time t. It is a vector of amounts. It includes the drug, its metabolites, and any other relevant substances. 
+Ac(t) = Amount of each substance in central component at time t. 
       = (Ac1(t), Ac2(t), ..., Acn(t)) where n is the number of substances.
       = (Cc1(t)*AVc1, Cc2(t)*AVc2, ..., Ccn(t)*AVcn) where n is the number of substances.
-Ap(t) = Apparent volume of distribution of peripheral component
+Ap(t) = Amount of each substance in peripheral component at time t. 
       = (Ap1(t), Ap2(t), ..., Apn(t)) where n is the number of substances.
       = (Cp1(t)*AVp1, Cp2(t)*AVp2, ..., Cpn(t)*AVpn) where n is the number of substances.
+Vci = Apparent volume of distribution in central component for substance i
+Vpi = Apparent volume of distribution in peripheral component for substance i
 
 You can get Cc and Cp from Ac and Ap
 
 dAc/dt = (dAc1/dt, dAc2/dt, ..., dAcn/dt) 
-       = (Ri(t)-k10_1*Ac1(t)-k12_1*Ac1(t)+k21_1*Ap1(t), Ri(t)-k2*Ac2(t)-k12*Ac2(t)+k21*Ap2(t), ..., Ri(t)-kn*Acn(t)-k12*Acn(t)+k21*Acn(t)) 
-2) 
+       = (R1(t)-k10_1*Ac1(t)-k12_1*Ac1(t)+k21_1*Ap1(t), R2(t)-k10_2*Ac2(t)-k12_2*Ac2(t)+k21_2*Ap2(t), ..., Rn(t)-k10_n*Acn(t)-k12_n*Acn(t)+k21_n*Apn(t)) 
+dAp/dt = (dAp1/dt, dAp2/dt, ..., dApn/dt) 
+       = (k12_1*Ac1(t)-k21_1*Ap1(t), k12_2*Ac2(t)-k21_2*Ap2(t), ..., k12_n*Acn(t)-k21_n*Apn(t)) 
+
+Where,
+k10_i is the elimination rate constant of substance i from the central component
+k12_i is the distribution rate constant of substance i from the central component to the peripheral component
+k21_i is the distribution rate constant of substance i from the peripheral component to the central component. 
+This is a standard 2-compartment PK model. We can use more complex models if needed but this should be good enough for now
+
+But the peripheral component includes all the body tissues including the tumor mass. We just want it for the tumor mass. And that to for each grid i.
+
+Let p denote the peripheral component excluding the tumour
+Let c denote the central component
+Let c' denote the central compoment excluding the tumour
+Let ti denote the tumour grid i
+Now we can divide each of the tumour grid into 2 of the following type: 
+Classification 1: The central component of the tumour which is well perfused and has a high blood flow. 
+Classification 2: The peripheral component of the tumour which is less perfused and has a lower blood flow.
+Let Nc denote the set of grids in the tumour that are in classification 1
+Let Np denote the set of grids in the tumour that are in classification 2
+We choose the grid small enough that within the grid, the concentration of drug is more or less uniform. 
+Let S = {p,c,c'} U {ti:i=1,2,...,N} where N is the number of grids in the tumour mass
+      = {a1,a2,a3,....,a(N+3)} where a1 = p, a2 = c, a3 = c', a(i+3) = ti for i=1,2,...,N
+Sp = {p} U {ti:i in Np}
+Sc = {c} U {ti:i in Nc}
+
+Vj(ai) = Apparent volume of distribution in component ai for substance j
+V(ai) = (V1(ai), V2(ai), ..., Vn(ai)) where n is the number of substances.
+C(t,ai) = Concentration of each substance in component ai at time t. 
+        = (C1(t,ai), C2(t,ai), ..., Cn(t,ai)) where n is the number of substances.
+        = (A1(t,ai)/V1(ai), A2(t,ai)/V2(ai), ..., An(t,ai)/Vn(ai)) where n is the number of substances.
+A(t,ai) = Amount of each substance in component ai at time t. 
+        = (A1(t,ai), A2(t,ai), ..., An(t,ai)) where n is the number of substances.
+        = (C1(t,ai)*V1(ai), C2(t,ai)*V2(ai), ..., Cn(t,ai)*Vn(ai)) where n is the number of substances.
+
+Property:-
+- C(t,ti) = C(t,c) for all j in Nc
+- A(t,c) = Sum of A(t,ti) over all i in Nc + A(t,c')
+- A(t,c)/V(c) = A(t,c')/V(c') = A(t,ti)/V(ti) = C(t,c) for all j in Np. Here division is element wise division
+- k(ai,aj) = 0 if C(ai) = C(aj)
+
+But C(t,ti) can wildly vary for all j in Np. 
+
+kj(ai,ai') = Distribution rate constant of substance j from component ai to component ai' where ai,ai' are in S. 
+kj(ai,ai') = 0 if ai and ai' are in Sc because in central component, the distribution is uniform. So there is no rate of distribution between the grids in Sc. But there is a rate of distribution between Sc and Sp and between Sp and Sp.
+One simplification people can do is consider kj(ai,ai') = 0 if ai and ai' are seperated enough that the actual value is negligible. Like when they are not connected and multipled grids away
+
+kej = Elimination rate constant of substance j from the central component(Included usual excretion and metabolism but also when a drug is bound to proteins). This is only applicable for the central component c and for the well perfused tumour grids. This also includes the elimination of the drug by the cells binding to the drug
+kej'(ai) = Elimination rate constant of substance j in the peripheral component via binding to the drug. Because the drug sits here for longer and since no central elemination for peripheral component so we need this
+           kej doesnt happen in peripheral component that is why we have kej' here
+kej'(ai) = 0 if ai is in Sc and non 0 for ai in Sp. 
+
+dA(t,c)/dt = (dA1(t,c)/dt, dA2(t,c)/dt, ..., dAn(t,c)/dt) 
+           = (R1(t)-kej*A1(t,c) + Sum of k1(aj,c)*A1(t,aj) over all aj in Sp - Sum of k1(c,aj)*A1(t,c) over all aj in Sp, 
+              R2(t)-kej*A2(t,c) + Sum of k2(aj,c)*A2(t,aj) over all aj in Sp - Sum of k2(c,aj)*A2(t,c) over all aj in Sp, 
+              ..., 
+              Rn(t)-kej*An(t,c) + Sum of kn(aj,c)*An(t,aj) over all aj in Sp - Sum of kn(c,aj)*An(t,c) over all aj in Sp) 
+Solve the above equation to get A(t,c). Since I am assuming c is uniformly distributed, solving the above is enough to find the concentration and amount in other well perfused area
+
+Use the property above to get C(t,ti) for all j in Nc, C(t,c) and C(t,c')
+
+Let a be an element from Sp. Then we have
+dA(t,a)/dt = (dA1(t,a)/dt, dA2(t,a)/dt, ..., dAn(t,a)/dt) 
+           = (Sum of k1(aj,a)*A1(t,aj) over all aj in S/{a,c} - Sum of k1(a,aj)*A1(t,a) over all aj in Sp - k1(a,c)*A1(t,a) - kej'(a)*A1(t,a), 
+              Sum of k2(aj,a)*A2(t,aj) over all aj in S/{a,c} - Sum of k2(a,aj)*A2(t,a) over all aj in Sp - k2(a,c)*A1(t,a) - kej'(a)*A2(t,a) 
+              ..., 
+              Sum of kn(aj,a)*An(t,aj) over all aj in S/{a,c} - Sum of kn(a,aj)*An(t,a) over all aj in Sp - kn(a,c)*An(t,a) - kej'(a)*An(t,a))
+
+For the above
+Since I am assuming the c is uniform so we just model a->c and not individual a->ti(i in Nc). This is a simplification cuz I assume they stabalize quickly into a uniform distribution and it is reasonable
+But we are modeling ti->a(i in Sc) because the spacial distribution of the perfused grid matters. So from few perfused grid, 'a' gets less material but from others it gets more blood flow
+And at last c' is left which we model seperately within the sum above. We dont model c->a cuz already included in the sum due to c'->a and ti->a(i in Nc)  
+           
+This model implecitely models the x-y-z diffusion of the drug as well due to the grid system so nothing extra is needed
+
+For mass conservation we must have the following 
+amount of stuff going from 'a' to c for all 'a' in Np = amount of stuff going from c to 'a' for all 'a' in Np  
+
+Note (Quasi-Static Perfusion & Volume Assumption): For tractability, the grid partition (Nc, Np), apparent volumes V(ai), and transfer rate constants kj(ai, ai') are treated as piecewise-constant between clinical imaging checkpoints. 
+While tumor growth and treatment-induced shrinkage physically alter vessel compression and tissue geometry over time, these structural parameters are held fixed over each inter-scan interval and recalibrated whenever new MRI/CT perfusion scans become available.
+
+TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
+
 Cell to volume:-
 
 Vi_total(t) = Ni*(t) * (Volume of individual cancer cell+Necessary packing) + Ni^(t) * (Volume of individual healthy cell+Necessary packing) + Ri(t) + Si(t) + Ei(t)
