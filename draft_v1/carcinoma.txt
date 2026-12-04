@@ -391,7 +391,7 @@ We choose the grid small enough that within the grid, the concentration of drug 
 Let S = {p,c,c'} U {ti:i=1,2,...,N} where N is the number of grids in the tumour mass
       = {a1,a2,a3,....,a(N+3)} where a1 = p, a2 = c, a3 = c', a(i+3) = ti for i=1,2,...,N
 Sp = {p} U {ti:i in Np}
-Sc = {c} U {ti:i in Nc}
+Sc = {c,c'} U {ti:i in Nc}
 
 Vj(ai) = Apparent volume of distribution in component ai for substance j
 V(ai) = (V1(ai), V2(ai), ..., Vn(ai)) where n is the number of substances.
@@ -403,10 +403,9 @@ A(t,ai) = Amount of each substance in component ai at time t.
         = (C1(t,ai)*V1(ai), C2(t,ai)*V2(ai), ..., Cn(t,ai)*Vn(ai)) where n is the number of substances.
 
 Property:-
-- C(t,ti) = C(t,c) for all j in Nc
+- C(t,ti) = C(t,c) = C(t,c') for all j in Nc because it is well perfused and the blood flow is high enough that the concentration of drug is uniform across all the grids in Nc. This is a reasonable assumption
 - A(t,c) = Sum of A(t,ti) over all i in Nc + A(t,c')
 - A(t,c)/V(c) = A(t,c')/V(c') = A(t,ti)/V(ti) = C(t,c) for all j in Np. Here division is element wise division
-- k(ai,aj) = 0 if C(ai) = C(aj)
 
 But C(t,ti) can wildly vary for all j in Np. 
 
@@ -415,9 +414,13 @@ kj(ai,ai') = 0 if ai and ai' are in Sc because in central component, the distrib
 One simplification people can do is consider kj(ai,ai') = 0 if ai and ai' are seperated enough that the actual value is negligible. Like when they are not connected and multipled grids away
 
 kej = Elimination rate constant of substance j from the central component(Included usual excretion and metabolism but also when a drug is bound to proteins). This is only applicable for the central component c and for the well perfused tumour grids. This also includes the elimination of the drug by the cells binding to the drug
+kej = 0 for certain substances that the body maintains a constant level of. Like oxygen, nutrients etc. But for the drug, it is non 0
 kej'(ai) = Elimination rate constant of substance j in the peripheral component via binding to the drug. Because the drug sits here for longer and since no central elemination for peripheral component so we need this
-           kej doesnt happen in peripheral component that is why we have kej' here
+           kej doesnt happen in peripheral component that is why we have kej' here.
 kej'(ai) = 0 if ai is in Sc and non 0 for ai in Sp. 
+But cell die and all that so we cant keep it constant. It depends on the cell population(A vector of cell population for each type of cell) at a given time t
+But we can however for small time step t consider it constant(Quisi static assumtion). So we can consider it constant for a time step and then update it for the next time step. 
+This is reasonable simplification because I am modeling cell population in discrete time step and there is some randomness so trying to integrate will be a hassle
 
 dA(t,c)/dt = (dA1(t,c)/dt, dA2(t,c)/dt, ..., dAn(t,c)/dt) 
            = (R1(t)-kej*A1(t,c) + Sum of k1(aj,c)*A1(t,aj) over all aj in Sp - Sum of k1(c,aj)*A1(t,c) over all aj in Sp, 
@@ -443,12 +446,105 @@ And at last c' is left which we model seperately within the sum above. We dont m
 This model implecitely models the x-y-z diffusion of the drug as well due to the grid system so nothing extra is needed
 
 For mass conservation we must have the following 
-amount of stuff going from 'a' to c for all 'a' in Np = amount of stuff going from c to 'a' for all 'a' in Np  
+=> k(c,a)A(t,c) = k(c',a)A(t,c') + Sum of k(ti,a)A(t,ti) over all i in Nc(Because c = c' + stuff in Nc)
+=> k(c,a)C(t,c)V(c) = k(c',a)C(t,c')V(c') + Sum of k(ti,a)C(t,ti)V(ti) over all i in Nc
+=> k(c,a)C(t,c)V(c) = k(c',a)C(t,c)V(c') + Sum of k(ti,a)C(t,c)V(ti) over all i in Nc (Using the property that C(t,ti) = C(t,c) = C(t,c') for all j in Nc)
+=> k(c,a)V(c) = k(c',a)V(c') + Sum of k(ti,a)V(ti) over all i in Nc
+This constraint must be fulfilled for all a in Sp. This is a constraint on the distribution rate constants and apparent volumes of distribution.
+
+Net flow rate from ai to aj = kj(ai,aj)*A(t,ai) - kj(aj,ai)*A(t,aj) = kj(ai,aj)*C(t,ai)*V(ai) - kj(aj,ai)*C(t,aj)*V(aj)
+Via diffusion laws we know there will be a time t' such that the net flow rate is 0 and this happens when the concentration is equal in both component(Which diffusion strives to achive)
+kj(ai,aj)*C(t',ai)*V(ai) - kj(aj,ai)*C(t',aj)*V(aj) = 0
+=> kj(ai,aj)*V(ai) = kj(aj,ai)*V(aj) (Because C(t',ai) = C(t',aj))
+So this is another time independent constraint on the distrivution rate constants and apparent volumes of distribution.
 
 Note (Quasi-Static Perfusion & Volume Assumption): For tractability, the grid partition (Nc, Np), apparent volumes V(ai), and transfer rate constants kj(ai, ai') are treated as piecewise-constant between clinical imaging checkpoints. 
 While tumor growth and treatment-induced shrinkage physically alter vessel compression and tissue geometry over time, these structural parameters are held fixed over each inter-scan interval and recalibrated whenever new MRI/CT perfusion scans become available.
+For the Quisi Static kej' we update it after every time step based on the cell population(We also update it after MRI but that comes later). 
+Basic idea of estimation for kej' is that it is a linear regression model that takes in the cell population of diffrent types of cell and outputs the value of kej' for each substance.
+The coefficients of the model are individual elemination rate  of that substance by a given cell type and the intercept is the elemination rate by the body(Even if poorly perfused it still does have some perfusion) 
+The above estimation idea doesnt apply to other parameters because they are more structural and not dependent on the cell population. 
+
+The following is inspired by PD model:
+
+Let I be the inntial state of a cell and J be the final state of the tumour after a time step. Let T be time
+lij(t,tk) = Is the hazard rate of transitioning from si to sj at T=t in the kth tumour grid
+Li(t,tk) = Total hazard rate of transitioning from si to any other state at T=t in the kth tumour grid
+         = Sum of lij(t,tk) over all valid sj!=si
+Sk(t1,t2) = Survival function of a cell in state si at T=t in the kth tumour grid
+          = exp(-integration of Li(t,tk) from t=t1 to t2) where t1 and t2 are the start and end of the time step
+ha(t,tk) = Ca(t,tk)^nk/(Ca(t,tk)^nk + EC50a^nk) , 'a' = 1,2,...,n where n is the number of substances.
+Where 
+na is the hill coefficient of substance a
+EC50a is the half maximal effective concentration of substance a i.e when Ca(t,tk) = EC50a, the response is half of the maximum. 
+
+lij(t,tk) = lij0*exp(Bij+Sum of Bija*hk(t,tk) over a=1,..n where n is the number of substances)
+Where 
+Bija is the sensitivity of the transition from state i to state j to substance a. It quantifies how strongly the presence of substance a influences the likelihood of a cell transitioning from state i to state j. A positive Bija indicates that substance a promotes the transition, while a negative Bija suggests inhibition.
+Bij is the baseline sensitivity
+lij0 is just the base hazard rate from state i to state j in the absence of any substances. 
+
+
+Tk(i,j) = Transition probability from state i to state j for a cell in grid k at time t.
+But we take discrete steps so we can say Tk(i,j) = Transition probability from state i to state j from T=t1 to t2 which is the step we are taking in grid k
+Tk(i,j) = Integration of lij(t,tk)*Sk(t1,t) from t1 to t2 when i!=j
+Tk(i,i) = Si(t1,t2) 
+
+
+But there is an issue here. This one gives me flat probability compared to the original 3 stage markov design. 
+We can fix this, but we cannot just reuse the same survival integral directly for Stage 2 and Stage 3. 
+Even if Tk(i,i) never happens in Stage 2 or 3 (since we jump to a different type of state), integrating a separate hazard with a separate survival function over t1 to t2 still sums to 1 - S(t1,t2), which is strictly less than 1, and it introduces an artificial second waiting-time clock.
+
+Update:-
+Instead, we use the survival integral only for Stage 1, and for Stage 2 and Stage 3 we use decoupled instantaneous weights averaged over when the Stage 1 event actually happens:
+
+Stage 1 (Macro-event e1 in {death, reproduce, no change, damage change, senesce, mutation}):
+We have to make a few changes to the original event of stage 1. Now we remove persist and divide it into no change(The cell remains same) and damage change(The damage changes)
+This is done to make P(no event | si) = Si(t1,t2) valid and sum of P(e | si) over all valid e = 1. We dont draw in stage 2 and stage 3 for no change and death
+
+Let li_e1(t,tk) be the hazard rate of event e1 from state si in grid tk (computed using the same Hill-response formula as before).
+Li(t,tk) = Sum of li_e1(t,tk) over all valid events e1
+Si(t1,t) = exp(-integration of Li(u,tk) from u=t1 to t)
+
+P(e1 | si) = Integration of li_e1(t,tk) * Si(t1,t) from t1 to t2
+P(no event | si) = Si(t1,t2)   (Cell stays in exact same state si with no change)
+
+Stage 2 (Given si and e1):
+- If e1 is death or no event, no draw is needed.
+- Otherwise, let x be a valid Stage 2 outcome (the new damage state if e1 is persist/senesce, or the new mutation/tuple e2 if e1 is mutation/reproduce).
+So for (e1,si)->x define a separate Stage 2 rate l_((e1,si),x)(t,tk) using the same Hill-response form, and normalize it at time t to get the instantaneous weight:
+q(x | si, e1, t, tk) = l_((e1,si),x)(t,tk) / (Sum of l_((e1,si),x')(t,tk) over all valid x')
+
+Now average q over the Stage 1 event time from t1 to t2:
+P(x | si, e1) = [Integration of q(x | si, e1, t, tk) * li_e1(t,tk) * Si(t1,t) from t1 to t2] / P(e1 | si)
+
+Stage 3 (Only when e1 is mutation or reproduction, given si, e1, and e2 from Stage 2):
+For each valid final state sj (damage state combined with e2), define a separate Stage 3 rate l_((e1,e2,si),sj)(t,tk) and normalize it at time t:
+q(sj | si, e1, e2, t, tk) = l_((e1,e2,si),sj)(t,tk) / (Sum of l_((e1,e2,si),sj')(t,tk) over all valid sj')
+
+Now average it over the conditional event time of (e1, e2) from t1 to t2:
+P(sj | si, e1, e2) = [Integration of q(sj | si, e1, e2, t, tk) * q(e2 | si, e1, t, tk) * li_e1(t,tk) * Si(t1,t) from t1 to t2] / [P(e1 | si) * P(e2 | si, e1)]
+
+Why this works:
+- At every time t, the q terms sum to 1, so P(x | si, e1) and P(sj | si, e1, e2) automatically sum to 1.
+- Stage 1, Stage 2, and Stage 3 parameters stay decoupled.
+- When we multiply Stage 1 * Stage 2 * Stage 3, the denominators cancel cleanly and recover the exact continuous-time transition probability T(si,sj) with effective hazard li_e1(t,tk) * q(e2 | si, e1, t, tk) * q(sj | si, e1, e2, t, tk).
+
+
+Note (Why there is no "no event" in Stage 2 or Stage 3):
+In Stage 1, we are asking whether any state-changing event happens during the interval from t1 to t2. 
+Because the time step is finite, there is always a positive probability Si(t1,t2) that none of the event clocks trigger before t2. 
+That leftover probability is "no event" (persist / no change), so Stage 1 needs it for the probabilities to sum to 1.
+
+In Stage 2 and Stage 3, we are already conditioning on the fact that a Stage 1 event e1 (reproduce, mutation, senesce, or damage_change) has actually happened at some time t between t1 and t2. 
+Once e1 happens, the cell must land in one of the valid outcomes for that event (for example, a dividing cell must produce a daughter tuple, and a mutating cell must pick a new mutation and damage level). 
+There is no second waiting-time clock in Stage 2 or Stage 3, so "no event" is logically impossible.
+
+Mathematically, because the instantaneous weights q(x | si, e1, t, tk) in Stage 2 and q(sj | si, e1, e2, t, tk) in Stage 3 are normalized to sum to 1 over all valid outcomes at every time t, the resulting probabilities P(x | si, e1) and P(sj | si, e1, e2) already sum to 1 with zero leftover mass.
+
 
 TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
+TODO:Immune effect, death cell mass effect, 
 
 Cell to volume:-
 
