@@ -478,10 +478,9 @@ Where
 na is the hill coefficient of substance a
 EC50a is the half maximal effective concentration of substance a i.e when Ca(t,tk) = EC50a, the response is half of the maximum. 
 
-lij(t,tk) = lij0*exp(Bij+Sum of Bija*hk(t,tk) over a=1,..n where n is the number of substances)
+lij(t,tk) = lij0*exp(Sum of Bija*ha(t,tk) over a=1,..n where n is the number of substances)
 Where 
 Bija is the sensitivity of the transition from state i to state j to substance a. It quantifies how strongly the presence of substance a influences the likelihood of a cell transitioning from state i to state j. A positive Bija indicates that substance a promotes the transition, while a negative Bija suggests inhibition.
-Bij is the baseline sensitivity
 lij0 is just the base hazard rate from state i to state j in the absence of any substances. 
 
 
@@ -489,6 +488,7 @@ Tk(i,j) = Transition probability from state i to state j for a cell in grid k at
 But we take discrete steps so we can say Tk(i,j) = Transition probability from state i to state j from T=t1 to t2 which is the step we are taking in grid k
 Tk(i,j) = Integration of lij(t,tk)*Sk(t1,t) from t1 to t2 when i!=j
 Tk(i,i) = Si(t1,t2) 
+Tk formula the time step is small enough that only one event can happen in that time step
 
 
 But there is an issue here. This one gives me flat probability compared to the original 3 stage markov design. 
@@ -542,6 +542,50 @@ There is no second waiting-time clock in Stage 2 or Stage 3, so "no event" is lo
 
 Mathematically, because the instantaneous weights q(x | si, e1, t, tk) in Stage 2 and q(sj | si, e1, e2, t, tk) in Stage 3 are normalized to sum to 1 over all valid outcomes at every time t, the resulting probabilities P(x | si, e1) and P(sj | si, e1, e2) already sum to 1 with zero leftover mass.
 
+But this model assumes that the drugs dont interact with each other to influence the process. There is an easy fix for it. Use the following defination of hazard rate instead of the previous one:
+lij(t,tk) = lij0*exp(Sum of Bija*ha(t,tk) over a + Sum of Bijab*ha(t,tk)*hb(t,tk) over a,b st a!=b)
+Where
+Bijab is the sensitivity of the transition from state i to state j to the interaction between substance a and substance b. 
+It quantifies how strongly the combined presence of substances a and b influences the likelihood of a cell transitioning from state i to state j. 
+A positive Bijab indicates that the interaction promotes the transition, while a negative Bijab suggests inhibition.
+This term captures the synergistic or antagonistic effects of multiple substances on the transition probabilities, allowing for a more nuanced representation of the complex interplay between different drugs, nutrients, and other relevant substances in the tumor microenvironment.
+
+In the same manner you can also include 3-way, 4-way and so on interactions. Set Bijab = 0 for drugs that are known to not interact with each other. 
+How much you want to include depends on the data you have and how much you want to model. But I think 2-way interactions should be enough for now.
+
+Updated Hazard Rate Formula (Fixing zero-baseline transitions, redundant Bij, and drug interactions):
+
+Note: Previously, lij(t,tk) = lij0*exp(Sum of Bija*ha(t,tk) over a + Sum of Bijab*ha(t,tk)*hb(t,tk) over a,b st a<b) had one issue:
+If a transition never happens naturally (lij0 = 0), multiplying by exp(...) keeps lij(t,tk) stuck at 0 even at high drug doses.
+
+To fix both and allow drug synergy/antagonism, we split the hazard into a modulated baseline part plus a direct substance-induced additive part:
+
+lij(t,tk) = lij0*exp(Sum of Bija*ha(t,tk) over a + Sum of Bijab*ha(t,tk)*hb(t,tk) over a,b st a<b)
+            + max(0, Sum over a of Aija * ha(t,tk) + Sum over a<b of Aijab * ha(t,tk) * hb(t,tk))
+
+Where:
+- Aija >= 0 is the maximum direct hazard rate induced purely by substance a (works even when lij0 = 0).
+- Aijab captures direct synergy (>0) or antagonism (<0) between substances a and b.
+- max(0, ...) ensures the additive term never makes the hazard negative when antagonism is present.
+
+(Note: The same formula applies to Stage 1 macro-event hazards li_e1(t,tk) and Stage 2/3 rates.)
+
+
+Homeostatic Substances (Oxygen, Glucose, Nutrients) in the PK Layer:
+
+Previously, we set kej = 0 in dA(t,c)/dt for substances like oxygen and nutrients. However, because peripheral and tumor cells in Sp continuously consume them (kej'(a) > 0), net return flow from Sp to c is smaller than outflow from c to Sp. 
+Without coupling Rj(t) dynamically to total body consumption, plasma oxygen/nutrients in c would artificially drain downward over time.
+
+Fix: Partition the substance vector into two groups:
+1) Dynamic substances (chemo drugs, metabolites, released toxins): Evolve in c using the central ODE dAj(t,c)/dt as before.
+2) Homeostatic substances (oxygen, glucose, baseline nutrients): Do NOT solve a central ODE. Instead, clamp their concentration in the central compartment Sc to their steady physiological blood level Cj_homeo (a fixed boundary condition):
+   Cj(t,c) = Cj(t,c') = Cj(t,ti) = Cj_homeo   for all ti in Nc
+   Aj(t,ai) = Cj_homeo * Vj(ai)               for all ai in Sc
+
+For poorly perfused grids a in Sp, we still solve dAj(t,a)/dt as before using the clamped Sc values as the supply boundary. 
+This preserves realistic hypoxia and starvation gradients in Sp while keeping arterial blood levels stable.
+
+Note (Linear Uptake Approximation): Writing peripheral cellular consumption/binding as a linear sink -kej'(a)*Aj(t,a) is a low-concentration linear approximation of saturable Michaelis-Menten uptake (Vmax_j(a) * Cj(t,a) / (Km_j + Cj(t,a))). This linear form is valid when local concentration Cj(t,a) is well below the saturation constant Km_j; for high-concentration regimes where receptors or enzymes saturate, -kej'(a)*Aj(t,a) can be replaced directly by the Michaelis-Menten term.
 
 TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
 TODO:Immune effect, death cell mass effect, 
