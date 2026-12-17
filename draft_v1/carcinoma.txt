@@ -587,18 +587,292 @@ This preserves realistic hypoxia and starvation gradients in Sp while keeping ar
 
 Note (Linear Uptake Approximation): Writing peripheral cellular consumption/binding as a linear sink -kej'(a)*Aj(t,a) is a low-concentration linear approximation of saturable Michaelis-Menten uptake (Vmax_j(a) * Cj(t,a) / (Km_j + Cj(t,a))). This linear form is valid when local concentration Cj(t,a) is well below the saturation constant Km_j; for high-concentration regimes where receptors or enzymes saturate, -kej'(a)*Aj(t,a) can be replaced directly by the Michaelis-Menten term.
 
+2)Inspiration from traditional ABM models
+
+Traditional ABM models simulate tumor growth and treatment response by representing individual cells as discrete agents with defined behaviors.That is good but extremely computationally expensive
+We will use the usual markov method for the cell but we will use the ABM method to simulate the grid of the tumour mass. I.e the grid are the agent
+We will use it to model the volume and shape of the tumour mass and the migration pattern of the cells between neighboring grids
+If a grid becomes too large then we split it into smaller grid. This is because we assume each grid is small enough to have uniform distribution of every relevent features. So 2 grid may have diffrent distribution but in a grid, the location dont matter
+This happens only if the grids are small enough. This is why we split the grid. At the same time we may merge 2 grids if they are small enough and have similar distribution to reduce the comutational load
+
+Instead of treating every individual cell as a separate agent, each grid will be treated as an agent representing a spatial region of the tumour. Each grid will contain a population of cells belonging to different cell states, along with its own local environmental conditions and spatial properties.
+
+The Markov model will determine the transitions between cellular states within each grid. The grid agent will manage the spatial properties of the region, including its volume, cell populations, local concentrations of substances and connections with neighbouring grids.
+
+Each grid i will be represented by:
+
+G_i(t) = (Omega_i(t), V_i(t), N_i(t), C_i(t), A_i(t))
+
+where:
+
+- Omega_i(t) = spatial boundaries and position of grid i at time t.
+- V_i(t) = volume of grid i at time t.
+- N_i(t) = vector containing the number of cells belonging to a partiqular type/state(Includes cancerous and non cancerous cell of diffrent types as well) at time t.
+- C_i(t) = vector containing local concentrations of drugs, oxygen, nutrients and other relevant substances at time t.
+- A_i(t) = set of neighbouring grids connected to grid i at time t.
+
+The population vector can be represented as:
+
+N_i(t) = (N_i1(t), N_i2(t), ..., N_ik(t), ..., N_in(t))
+
+where N_ik(t) is the number of cells in state k within grid i at time t, and n is the total number of possible cellular states.
+
+
+The Markov model will operate independently on the cell populations within each grid, using the local environmental conditions and treatment concentrations of that grid.
+
+This part is already documented in previous section so not going over that again.
+
+Cells will be allowed to migrate between neighbouring grids. This will represent the movement of cells through the tumour's spatial structure.
+
+Let F_ijk(t) represent the number of cells of state k migrating from grid i to grid j during a time interval.
+
+The updated population of state k in grid i, after accounting for migration, will be:
+
+N_ik_new(t) = N_ik_local(t) - sum over j of F_ijk(t) + sum over j of F_jik(t)
+
+where N_ik_local(t) is the population after the local Markov transitions but before migration.
+
+The migration process will be stochastic. 
+
+Let F_ik(t) = Represent the number of cells of state k that migrate out of grid i to any of it's neighbouring grids at time t. Then we have:
+
+F_ik ~ Binomial(N_ik_local(t), p_ik(t))
+
+where p_ik(t) is the probability of a cell of state k migrating out of grid i to any of its neighbouring grids during the time interval.
+
+The migration probability can depend on factors such as:
+
+- Surface area.
+- Local tissue properties.
+- Cell type and its motility.
+- Properties of the neighbouring grids
+- Other relevent feature
+
+Note:p_ik(t) and p_ik'(t) may be diffrent because diffrent type of cells may have diffrent strength at which they are attached to the tissue and diffrent mobility i.e diffrent level of migration
+
+(F_ijk(t) : j is a neighbour of i) ~ Multinomial(F_ik(t), (p_ijk(t) : j is a neighbour of i))
+
+where p_ijk(t) is the probability that a cell of state k migrating out of grid i will move specifically to neighbouring grid j.
+
+p_ijk(t) can depend on factors such as:
+- Shared boundary area between grids i and j.
+- Volume of grid j.
+- Cell type and its motility of grid j
+- Local tissue properties of grid j
+- Other relevant features
+
+
+
+To calculate p_ik(t) and p_ijk(t), we will first define a migration rate between neighbouring grids.
+
+Let r_ijk(t) represent the migration rate of cells of state k from grid i to grid j at time t. We define:
+
+r_ijk(t) = (D_k * A_ij(t) / (V_i(t) * d_ij(t))) * S_ijk(t)
+
+where:
+
+- D_k = effective migration coefficient of cells of state k.
+- A_ij(t) = shared boundary area between grids i and j.
+- V_i(t) = volume of grid i.
+- d_ij(t) = distance between the centres of grids i and j.
+- S_ijk(t) = a dimensionless factor representing the influence of local tissue properties and the suitability of grid j for cells of state k.
+
+The migration coefficient D_k will differ between cell types depending on their motility and attachment to the surrounding tissue.
+
+S_ijk may depend on factors such as:
+
+- Local tissue properties and resistance to cell movement.
+- Availability of space in the destination grid.
+- Extracellular matrix properties.
+- Local environmental conditions and chemical gradients.
+- Other relevant features.
+
+The total migration rate of cells of state k out of grid i will then be:
+
+R_ik(t) = sum over j of r_ijk(t)
+
+where j represents all neighbouring grids of grid i.
+
+Assuming migration follows a continuous-time stochastic process, the probability of a cell of state k migrating out of grid i during a time interval dt will be:
+
+p_ik(t) = 1 - exp(-R_ik(t) * dt)(dt is time step)
+
+After determining the number of cells migrating out, we calculate the probability of their migration towards each neighbouring grid.
+
+The probability that a migrating cell of state k from grid i enters grid j will be:
+
+
+p_ijk = r_ijk / R_ik where j is a neighbour of i.
+
+p_ik is a continous time stocastic process that is why exponential is used. 
+But p_ijk is when the cell has decided to leave the grid i and migrate. So we know that it will migrate to one of the neighbour. We just assume it is linearly 
+
+Therefore:
+
+sum over j of p_ijk = 1
+
+The number of cells migrating from grid i to each neighbouring grid can then be calculated using:
+
+This formulation allows migration to depend on both the properties of the migrating cells and the spatial and environmental properties of the neighbouring grids.
+
+
+The volume of each grid will be allowed to change as the cellular population and other tissue components change.
+
+A basic approximation for the total cellular volume in grid i is:
+
+V_cell_i = sum over k of (N_i,k * v_k)
+
+where v_k is the average volume of a cell belonging to state k.
+
+The total grid volume can then be estimated as:
+
+V_i = V_cell_i / phi_i
+
+where phi_i is the fraction of the grid volume occupied by cells.
+
+The remaining volume can represent extracellular matrix, interstitial fluid and other non-cellular components.
+
+If these components are modelled dynamically, the grid volume can instead be calculated as:
+
+V_i = V_cell_i + V_ECM_i + V_fluid_i + V_other_i
+
+where each term represents the volume occupied by the corresponding tissue component.
+
+The volume fraction phi_i may also vary between grids and over time, depending on local tissue conditions.
+
+
+A grid may be divided into smaller grids when its volume becomes too large or when the spatial heterogeneity within that grid becomes too high.
+
+The splitting condition can be expressed as:
+
+Split grid i if:
+
+V_i > V_max OR E_i > E_max
+
+where:
+
+- V_max is the maximum permitted grid volume.
+- E_i is an estimate of the spatial heterogeneity or approximation error within grid i.
+- E_max is the maximum acceptable heterogeneity threshold.
+
+The heterogeneity measure should account for spatial differences within the grid, such as variations in cell density, cellular-state distribution and local substance concentrations.
+
+The exact form of E_i will depend on how the within-grid spatial distribution is estimated.
+
+When a grid is split into smaller grids, its total cell population and volume must be preserved.
+
+If grid i is divided into m smaller grids, then:
+
+sum over j of V_ij = V_i
+
+and, for every cellular state k:
+
+sum over j of N_ij,k = N_i,k
+
+The population of each cellular state will be distributed among the smaller grids according to estimated spatial weights:
+
+N_ij,k = w_ij,k * N_i,k
+
+where:
+
+sum over j of w_ij,k = 1
+
+The weights will represent the estimated proportion of cells of state k assigned to each new grid. They should be based on available spatial information rather than assuming an equal distribution in every case.
+
+The same principle will apply to local substance amounts and other relevant tissue components.
+
+Splitting a grid will only change the spatial representation of the tumour. It must not independently generate additional cells, substances or tissue volume.
+
+### 6. Adaptive grid merging
+
+Neighbouring grids may be merged when their volumes are sufficiently small and their internal conditions are sufficiently similar.
+
+A possible merging condition is:
+
+Merge grids i and j if:
+
+V_i < V_min AND V_j < V_min AND D_ij < D_max
+
+where:
+
+- V_min is the minimum grid volume below which merging may be considered.
+- D_ij measures the difference between the relevant properties of the two grids.
+- D_max is the maximum permitted difference for merging.
+
+The difference measure may account for cellular-state distributions, cell density and local substance concentrations.
+
+After merging, the new grid will have:
+
+V_new = V_i + V_j
+
+N_new,k = N_i,k + N_j,k
+
+For a substance with concentration C in the two grids, the merged concentration will be calculated using the total amount of that substance:
+
+C_new = (C_i * V_i + C_j * V_j) / (V_i + V_j)
+
+This concentration calculation assumes that the same compartment and concentration definition are being used in both grids.
+
+The new grid will also inherit the combined spatial boundaries and an updated set of neighbouring grids.
+
+### 7. Updating spatial connections and local concentrations
+
+Whenever grids are split, merged or changed in volume, their spatial connections must also be updated.
+
+This includes:
+
+- Updating the list of neighbouring grids.
+- Updating shared boundary areas and distances.
+- Updating transport rates between connected grids.
+- Updating the local compartment volumes used in the pharmacokinetic model.
+
+The exchange of substances between grids can continue to be represented using compartment-to-compartment transport rates.
+
+For example, the amount of substance transferred from grid i to grid j during a time interval can be represented as:
+
+T_ij = q_ij * (C_i - C_j) * dt
+
+where:
+
+- T_ij is the net amount transferred from grid i to grid j.
+- q_ij is the transport coefficient between the grids.
+- C_i and C_j are the local concentrations.
+- dt is the time interval.
+
+The transport coefficient q_ij can depend on the distance between grids, shared boundary area, tissue permeability and other relevant spatial properties.
+
+The amount transferred out of one grid must be added to the receiving grid, so that transport does not independently create or destroy the substance.
+
+### 8. Overall simulation sequence
+
+At each simulation time step, the following processes will take place:
+
+1. Update the local environmental conditions and substance concentrations in each grid using the pharmacokinetic and transport models.
+2. Apply the Markov transition model to the cell populations within each grid.
+3. Calculate stochastic cell migration between neighbouring grids.
+4. Update the cellular populations after migration.
+5. Update grid volumes according to changes in cellular and non-cellular components.
+6. Estimate the spatial heterogeneity within each grid.
+7. Split grids that exceed the permitted volume or heterogeneity thresholds.
+8. Merge neighbouring grids when their volumes and spatial properties satisfy the merging conditions.
+9. Update spatial connections, compartment volumes and transport coefficients after any grid refinement or merging.
+10. Repeat the process for the next simulation time step.
+
+The order of these operations may need to be adjusted depending on how strongly coupled the processes are. In particular, the time-step procedure should avoid introducing artificial changes in cell populations or substance concentrations merely because the grids have been split or merged.
+
+### Overall purpose
+
+This approach will allow the model to represent spatially heterogeneous tumour growth and treatment response without requiring every individual cell to be represented as a separate agent.
+
+The Markov model will describe stochastic cellular transitions at the population level, while the grid agents will manage spatial heterogeneity, migration, local environmental conditions and changes in spatial resolution.
+
+Adaptive grid splitting and merging will allow the model to use smaller grids in regions where spatial variation is high and larger grids in regions where conditions are relatively uniform.
+
+This should provide a balance between computational efficiency and the ability to represent spatially varying tumour behaviour, while preserving the total cell populations, tissue volumes and substance amounts during changes in grid structure.
+
+
 TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
 TODO:Immune effect, death cell mass effect, 
-
-Cell to volume:-
-
-Vi_total(t) = Ni*(t) * (Volume of individual cancer cell+Necessary packing) + Ni^(t) * (Volume of individual healthy cell+Necessary packing) + Ri(t) + Si(t) + Ei(t)
-
-Ri(t) = Volume of dead cell debris in grid i at time t
-Si(t) = Volume of scaffolding and fat components in grid i at time t
-Ei(t) = Due to fluid accumulation and other stuff in grid i at time t
-
-NOTE:Under drug/treatment, the volume of cell is not constant. It can change due to various factors such as cell swelling, shrinkage, or changes in the extracellular matrix. We are taking it constant for now because I doubt gettinf that information is possible. But this is something to keep in mind
 
 
 As the treatment continues, we do the following :- 
