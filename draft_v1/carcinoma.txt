@@ -687,59 +687,141 @@ S_ijk may depend on factors such as:
 - Local environmental conditions and chemical gradients.
 - Other relevant features.
 
-The total migration rate of cells of state k out of grid i will then be:
+tau_ijk(t) = Integrate from t-dt to t of r_ijk(u) wrt u where dt is the time step. It should be small enough that per cell more than one migration event is unlikely
 
-R_ik(t) = sum over j of r_ijk(t)
+tau_ik(t) = Sum over j of tau_ijk(t)
 
 where j represents all neighbouring grids of grid i.
 
 Assuming migration follows a continuous-time stochastic process, the probability of a cell of state k migrating out of grid i during a time interval dt will be:
 
-p_ik(t) = 1 - exp(-R_ik(t) * dt)(dt is time step)
+p_ik(t) = 1 - exp(-tau_ik(t)) 
 
 After determining the number of cells migrating out, we calculate the probability of their migration towards each neighbouring grid.
 
 The probability that a migrating cell of state k from grid i enters grid j will be:
 
+p_ijk(t) =  (integrate from t-dt to t of r_ijk(u)S(u) wrt u)/p_ik(t)
 
-p_ijk = r_ijk / R_ik where j is a neighbour of i.
-
-p_ik is a continous time stocastic process that is why exponential is used. 
-But p_ijk is when the cell has decided to leave the grid i and migrate. So we know that it will migrate to one of the neighbour. We just assume it is linearly 
-
-Therefore:
-
-sum over j of p_ijk = 1
-
-The number of cells migrating from grid i to each neighbouring grid can then be calculated using:
-
-This formulation allows migration to depend on both the properties of the migrating cells and the spatial and environmental properties of the neighbouring grids.
+where S(u) = exp(-integrate from t-dt to u of R_ik(v) dv) is the survival function representing the probability that a cell has not yet migrated out of grid i by time u.
+where R_ik(v) = Sum over j of r_ijk(v) is the total migration rate out of grid i for cells of state k at time v.
 
 
-The volume of each grid will be allowed to change as the cellular population and other tissue components change.
+The total volume of a grid will be calculated as the sum of the volumes occupied by its cellular and non-cellular components.
 
-A basic approximation for the total cellular volume in grid i is:
+V_i(t) = VolCell_i(t) + VolECM_i(t) + VolFluid_i(t) + VolOther_i(t)
 
-V_cell_i = sum over k of (N_i,k * v_k)
+Here, the different components are defined as mutually exclusive physical volumes to prevent double counting.
 
-where v_k is the average volume of a cell belonging to state k.
+The cellular volume of a grid will depend on the number of cells belonging to each cellular state and their average individual cell volume.
 
-The total grid volume can then be estimated as:
+VolCell_i(t) = sum over k of [N_ik(t) * cellSize_ik(t)]
 
-V_i = V_cell_i / phi_i
+where cellSize_ik(t) represents the average volume of an individual cell of state k within grid i at time t.
 
-where phi_i is the fraction of the grid volume occupied by cells.
+Unlike a fixed cell-volume assumption, this quantity will be allowed to change according to local environmental conditions and treatment exposure. This is because cells may undergo swelling or shrinkage depending on factors such as drug concentration, osmotic conditions and cellular state.
 
-The remaining volume can represent extracellular matrix, interstitial fluid and other non-cellular components.
+To model this, we first define a target cell volume:
 
-If these components are modelled dynamically, the grid volume can instead be calculated as:
+targetCellSize_ik(t) = baseCellSize_k * exp(cellEffect_ik(t))
 
-V_i = V_cell_i + V_ECM_i + V_fluid_i + V_other_i
+where baseCellSize_k represents the average cell volume of state k under reference conditions.
 
-where each term represents the volume occupied by the corresponding tissue component.
+The effect of local conditions and treatment can initially be represented as:
 
-The volume fraction phi_i may also vary between grids and over time, depending on local tissue conditions.
+cellEffect_ik(t) = sum over q of [beta_kq * (C_iq(t)/(K_kq + C_iq(t)) - Cref_q/(K_kq + Cref_q))]
 
+where:
+
+- q represents a particular drug or other relevant substance.
+- C_iq(t) is the concentration of substance q in grid i at time t, taken from the existing concentration vector.
+- beta_kq represents the strength and direction of the effect of substance q on the cell volume of state k. It may be positive or negative.
+- K_kq is the concentration at which the saturating response reaches half of its maximum.
+- Cref_q is the reference concentration under which the baseline cell volume is defined.
+
+The actual cell volume may not immediately reach the target value. Therefore, we use a gradual adjustment:
+
+cellSize_ik(t+dt) = cellSize_ik(t) + [targetCellSize_ik(t) - cellSize_ik(t)] * [1 - exp(-dt/cellSizeResponseTime_k)]
+
+where cellSizeResponseTime_k determines how quickly cells of state k adjust their volume towards the target value.
+
+This allows the model to represent both the magnitude and the time-dependent nature of cell swelling and shrinkage.
+
+The parameters of this formulation should be estimated from measurements of cell volume under different treatment concentrations and environmental conditions. The exact concentration-response function may be modified if experimental observations show a more complex or non-monotonic relationship.
+
+
+
+The extracellular matrix(Due no non cell like collagen and stuff) may change over time due to its production by tumour and stromal cells, degradation by enzymes and other processes.
+
+Let ECMamount_i(t) represent the amount of dry extracellular matrix material in grid i.
+
+Its evolution can be represented as:
+
+ECMamount_i(t+dt) = ECMamount_i(t) + [ECMsynthesisRate_i(t) - ECMdegradationRate_i(t)] * dt
+
+The synthesis rate may depend on the populations of cells producing extracellular matrix:
+
+ECMsynthesisRate_i(t) = sum over k of [ECMproductionPerCell_k * N_ik(t)]
+
+The degradation rate may be represented as:
+
+ECMdegradationRate_i(t) = ECMdegradationCoeff_i(t) * ECMamount_i(t)
+
+The physical volume occupied by the extracellular matrix will then be:
+
+VolECM_i(t) = ECMamount_i(t) * ECMhydratedSpecificVolume_i(t)
+
+where ECMhydratedSpecificVolume_i represents the volume occupied per unit of dry matrix material, including its associated bound water.
+
+Initially, this parameter may be treated as constant. It can later be made dynamic to account for changes in matrix hydration and composition.
+
+The free interstitial fluid volume will exclude water already included in the hydrated ECM volume.
+
+
+The interstitial fluid volume will change due to fluid exchange with blood vessels, neighbouring grids, lymphatic drainage and water movement between cells and their surroundings.
+
+It can be represented as:
+
+VolFluid_i(t+dt) = VolFluid_i(t) + [netFluidExchange_i(t) - cellWaterShiftRate_i(t)] * dt
+
+where netFluidExchange_i represents the net rate of fluid entering grid i from external sources and neighbouring grids, after accounting for fluid outflow and drainage.
+
+The net movement of water into cells due to swelling can be approximated as:
+
+cellWaterShiftRate_i(t) = sum over k of [N_ik(t) * (cellSize_ik(t+dt) - cellSize_ik(t)) / dt]
+
+A positive value represents net water movement from the interstitial fluid into the cells, whereas a negative value represents net water release from cells into the interstitial space.
+
+This approximation assumes that changes in individual cell volume in the swelling model are caused by water movement. If cellular biomass accumulation is modelled separately, its contribution should be accounted for separately.
+
+The fluid balance must ensure that the available fluid volume is sufficient to support the predicted cellular swelling.
+
+
+The remaining volume will contain explicitly modelled physical components that are not already included in cellular volume, ECM volume or interstitial fluid volume.
+
+These may include:
+
+- Blood-vessel lumen volume within the grid.
+- Necrotic material and dead-cell debris that have not yet been cleared.
+- Other relevant acellular deposits, if present.
+
+The corresponding volume will be calculated as the sum of the volumes of these individually modelled components.
+
+Components should only be included once. For example, living endothelial cells belong in the cellular population, whereas the vascular lumen belongs in this additional volume category.
+
+If no additional components are being modelled, VolOther_i(t) can be set to zero.
+
+The initial volumes of the different components can be estimated using available tissue measurements and imaging.
+
+For example, cell populations and average cell sizes can be estimated from cell counts and image-based cell-volume measurements. ECM content can be estimated using matrix staining and tissue measurements. Interstitial fluid and vascular volumes can be estimated using suitable imaging or tissue measurements.
+
+After initialisation, the different components will be updated through their respective evolution equations at each simulation time step.
+
+The resulting total grid volume will therefore reflect changes in cellular population, individual cell volume, extracellular matrix, interstitial fluid and other explicitly modelled components.
+
+This approach allows the model to represent changes in tumour volume caused not only by changes in the number of cells, but also by changes in the physical volume and composition of the tissue.
+
+We may also update the volume data based on any new imaging data we recieve(To be dont in future cuz not simple to implement cuz have to track of vector and all that)
 
 A grid may be divided into smaller grids when its volume becomes too large or when the spatial heterogeneity within that grid becomes too high.
 
