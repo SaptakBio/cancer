@@ -835,7 +835,10 @@ where:
 
 - V_max is the maximum permitted grid volume.
 - E_i is an estimate of the spatial heterogeneity or approximation error within grid i.
-- E_max is the maximum acceptable heterogeneity threshold.
+- E_max is the maximum acceptable heterogeneity threshold for merging/spliting.
+
+To get E_i, we first divide the grid i into smaller grids(Maybe 10 smaller grid of equal size or even more division based on size of the original grid i). The population of each cellular state will be distributed among the smaller grids according to estimated spatial weights(As discussed below) i,e not uniformly divided cuz that defeats the point
+Then we check how similar the divided grids are using Bias-corrected Cramer's V (Bergsma 2013) on these smaller subdivided grids. This is our E_i
 
 The heterogeneity measure should account for spatial differences within the grid, such as variations in cell density, cellular-state distribution and local substance concentrations.
 
@@ -865,21 +868,22 @@ The same principle will apply to local substance amounts and other relevant tiss
 
 Splitting a grid will only change the spatial representation of the tumour. It must not independently generate additional cells, substances or tissue volume.
 
-### 6. Adaptive grid merging
 
-Neighbouring grids may be merged when their volumes are sufficiently small and their internal conditions are sufficiently similar.
+Neighbouring grids may be merged when their volumes are sufficiently small and their internal conditions are sufficiently similar. This merging only happens after the spliting of grids. Not before cuz that will be stupid(Maybe we divided it too small. We fix it here. If we merge before then this wont be possible). This step is optional and in some cases can increas computational effeciency
 
 A possible merging condition is:
 
 Merge grids i and j if:
 
 V_i < V_min AND V_j < V_min AND D_ij < D_max
+i and j are neighbours with shared boundary
+Note we may only use the criteria V_i < V_min AND V_j < V_min if calculating D_ij is too expensive computationally for every pair of neighbouring grids
 
 where:
 
 - V_min is the minimum grid volume below which merging may be considered.
-- D_ij measures the difference between the relevant properties of the two grids.
-- D_max is the maximum permitted difference for merging.
+- D_ij measures the difference between the relevant properties of the two grids. D_ij = Bias corrected Cramer's V (Bergsma 2013) between the two grids.
+- D_max is the maximum permitted difference for merging/spliting.
 
 The difference measure may account for cellular-state distributions, cell density and local substance concentrations.
 
@@ -897,60 +901,7 @@ This concentration calculation assumes that the same compartment and concentrati
 
 The new grid will also inherit the combined spatial boundaries and an updated set of neighbouring grids.
 
-### 7. Updating spatial connections and local concentrations
-
 Whenever grids are split, merged or changed in volume, their spatial connections must also be updated.
-
-This includes:
-
-- Updating the list of neighbouring grids.
-- Updating shared boundary areas and distances.
-- Updating transport rates between connected grids.
-- Updating the local compartment volumes used in the pharmacokinetic model.
-
-The exchange of substances between grids can continue to be represented using compartment-to-compartment transport rates.
-
-For example, the amount of substance transferred from grid i to grid j during a time interval can be represented as:
-
-T_ij = q_ij * (C_i - C_j) * dt
-
-where:
-
-- T_ij is the net amount transferred from grid i to grid j.
-- q_ij is the transport coefficient between the grids.
-- C_i and C_j are the local concentrations.
-- dt is the time interval.
-
-The transport coefficient q_ij can depend on the distance between grids, shared boundary area, tissue permeability and other relevant spatial properties.
-
-The amount transferred out of one grid must be added to the receiving grid, so that transport does not independently create or destroy the substance.
-
-### 8. Overall simulation sequence
-
-At each simulation time step, the following processes will take place:
-
-1. Update the local environmental conditions and substance concentrations in each grid using the pharmacokinetic and transport models.
-2. Apply the Markov transition model to the cell populations within each grid.
-3. Calculate stochastic cell migration between neighbouring grids.
-4. Update the cellular populations after migration.
-5. Update grid volumes according to changes in cellular and non-cellular components.
-6. Estimate the spatial heterogeneity within each grid.
-7. Split grids that exceed the permitted volume or heterogeneity thresholds.
-8. Merge neighbouring grids when their volumes and spatial properties satisfy the merging conditions.
-9. Update spatial connections, compartment volumes and transport coefficients after any grid refinement or merging.
-10. Repeat the process for the next simulation time step.
-
-The order of these operations may need to be adjusted depending on how strongly coupled the processes are. In particular, the time-step procedure should avoid introducing artificial changes in cell populations or substance concentrations merely because the grids have been split or merged.
-
-### Overall purpose
-
-This approach will allow the model to represent spatially heterogeneous tumour growth and treatment response without requiring every individual cell to be represented as a separate agent.
-
-The Markov model will describe stochastic cellular transitions at the population level, while the grid agents will manage spatial heterogeneity, migration, local environmental conditions and changes in spatial resolution.
-
-Adaptive grid splitting and merging will allow the model to use smaller grids in regions where spatial variation is high and larger grids in regions where conditions are relatively uniform.
-
-This should provide a balance between computational efficiency and the ability to represent spatially varying tumour behaviour, while preserving the total cell populations, tissue volumes and substance amounts during changes in grid structure.
 
 
 TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
