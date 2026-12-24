@@ -360,8 +360,8 @@ Ac(t) = Amount of each substance in central component at time t.
 Ap(t) = Amount of each substance in peripheral component at time t. 
       = (Ap1(t), Ap2(t), ..., Apn(t)) where n is the number of substances.
       = (Cp1(t)*AVp1, Cp2(t)*AVp2, ..., Cpn(t)*AVpn) where n is the number of substances.
-Vci = Apparent volume of distribution in central component for substance i
-Vpi = Apparent volume of distribution in peripheral component for substance i
+AVci = Apparent volume of distribution in central component for substance i
+AVpi = Apparent volume of distribution in peripheral component for substance i
 
 You can get Cc and Cp from Ac and Ap
 
@@ -393,19 +393,19 @@ Let S = {p,c,c'} U {ti:i=1,2,...,N} where N is the number of grids in the tumour
 Sp = {p} U {ti:i in Np}
 Sc = {c,c'} U {ti:i in Nc}
 
-Vj(ai) = Apparent volume of distribution in component ai for substance j
-V(ai) = (V1(ai), V2(ai), ..., Vn(ai)) where n is the number of substances.
+AVj(ai) = Apparent volume of distribution in component ai for substance j
+AV(ai) = (AV1(ai), AV2(ai), ..., AVn(ai)) where n is the number of substances.
 C(t,ai) = Concentration of each substance in component ai at time t. 
         = (C1(t,ai), C2(t,ai), ..., Cn(t,ai)) where n is the number of substances.
-        = (A1(t,ai)/V1(ai), A2(t,ai)/V2(ai), ..., An(t,ai)/Vn(ai)) where n is the number of substances.
+        = (A1(t,ai)/AV1(ai), A2(t,ai)/AV2(ai), ..., An(t,ai)/AVn(ai)) where n is the number of substances.
 A(t,ai) = Amount of each substance in component ai at time t. 
         = (A1(t,ai), A2(t,ai), ..., An(t,ai)) where n is the number of substances.
-        = (C1(t,ai)*V1(ai), C2(t,ai)*V2(ai), ..., Cn(t,ai)*Vn(ai)) where n is the number of substances.
+        = (C1(t,ai)*AV1(ai), C2(t,ai)*AV2(ai), ..., Cn(t,ai)*AVn(ai)) where n is the number of substances.
 
 Property:-
 - C(t,ti) = C(t,c) = C(t,c') for all j in Nc because it is well perfused and the blood flow is high enough that the concentration of drug is uniform across all the grids in Nc. This is a reasonable assumption
 - A(t,c) = Sum of A(t,ti) over all i in Nc + A(t,c')
-- A(t,c)/V(c) = A(t,c')/V(c') = A(t,ti)/V(ti) = C(t,c) for all j in Np. Here division is element wise division
+- A(t,c)/AV(c) = A(t,c')/AV(c') = A(t,ti)/AV(ti) = C(t,c) for all j in Np. Here division is element wise division
 
 But C(t,ti) can wildly vary for all j in Np. 
 
@@ -447,18 +447,18 @@ This model implecitely models the x-y-z diffusion of the drug as well due to the
 
 For mass conservation we must have the following 
 => k(c,a)A(t,c) = k(c',a)A(t,c') + Sum of k(ti,a)A(t,ti) over all i in Nc(Because c = c' + stuff in Nc)
-=> k(c,a)C(t,c)V(c) = k(c',a)C(t,c')V(c') + Sum of k(ti,a)C(t,ti)V(ti) over all i in Nc
-=> k(c,a)C(t,c)V(c) = k(c',a)C(t,c)V(c') + Sum of k(ti,a)C(t,c)V(ti) over all i in Nc (Using the property that C(t,ti) = C(t,c) = C(t,c') for all j in Nc)
-=> k(c,a)V(c) = k(c',a)V(c') + Sum of k(ti,a)V(ti) over all i in Nc
+=> k(c,a)C(t,c)AV(c) = k(c',a)C(t,c')AV(c') + Sum of k(ti,a)C(t,ti)AV(ti) over all i in Nc
+=> k(c,a)C(t,c)AV(c) = k(c',a)C(t,c')AV(c') + Sum of k(ti,a)C(t,ti)AV(ti) over all i in Nc (Using the property that C(t,ti) = C(t,c) = C(t,c') for all j in Nc)
+=> k(c,a)AV(c) = k(c',a)AV(c') + Sum of k(ti,a)AV(ti) over all i in Nc
 This constraint must be fulfilled for all a in Sp. This is a constraint on the distribution rate constants and apparent volumes of distribution.
 
-Net flow rate from ai to aj = kj(ai,aj)*A(t,ai) - kj(aj,ai)*A(t,aj) = kj(ai,aj)*C(t,ai)*V(ai) - kj(aj,ai)*C(t,aj)*V(aj)
+Net flow rate from ai to aj = kj(ai,aj)*A(t,ai) - kj(aj,ai)*A(t,aj) = kj(ai,aj)*C(t,ai)*AV(ai) - kj(aj,ai)*C(t,aj)*AV(aj)
 Via diffusion laws we know there will be a time t' such that the net flow rate is 0 and this happens when the concentration is equal in both component(Which diffusion strives to achive)
-kj(ai,aj)*C(t',ai)*V(ai) - kj(aj,ai)*C(t',aj)*V(aj) = 0
-=> kj(ai,aj)*V(ai) = kj(aj,ai)*V(aj) (Because C(t',ai) = C(t',aj))
+kj(ai,aj)*C(t',ai)*AV(ai) - kj(aj,ai)*C(t',aj)*AV(aj) = 0
+=> kj(ai,aj)*AV(ai) = kj(aj,ai)*AV(aj) (Because C(t',ai) = C(t',aj))
 So this is another time independent constraint on the distrivution rate constants and apparent volumes of distribution.
 
-Note (Quasi-Static Perfusion & Volume Assumption): For tractability, the grid partition (Nc, Np), apparent volumes V(ai), and transfer rate constants kj(ai, ai') are treated as piecewise-constant between clinical imaging checkpoints. 
+Note (Quasi-Static Perfusion & Volume Assumption): For tractability, the grid partition (Nc, Np), apparent volumes AV(ai), and transfer rate constants kj(ai, ai') are treated as piecewise-constant between clinical imaging checkpoints. 
 While tumor growth and treatment-induced shrinkage physically alter vessel compression and tissue geometry over time, these structural parameters are held fixed over each inter-scan interval and recalibrated whenever new MRI/CT perfusion scans become available.
 For the Quisi Static kej' we update it after every time step based on the cell population(We also update it after MRI but that comes later). 
 Basic idea of estimation for kej' is that it is a linear regression model that takes in the cell population of diffrent types of cell and outputs the value of kej' for each substance.
@@ -576,16 +576,34 @@ Homeostatic Substances (Oxygen, Glucose, Nutrients) in the PK Layer:
 Previously, we set kej = 0 in dA(t,c)/dt for substances like oxygen and nutrients. However, because peripheral and tumor cells in Sp continuously consume them (kej'(a) > 0), net return flow from Sp to c is smaller than outflow from c to Sp. 
 Without coupling Rj(t) dynamically to total body consumption, plasma oxygen/nutrients in c would artificially drain downward over time.
 
-Fix: Partition the substance vector into two groups:
+Fix: Partition the substance vector into three groups:
 1) Dynamic substances (chemo drugs, metabolites, released toxins): Evolve in c using the central ODE dAj(t,c)/dt as before.
 2) Homeostatic substances (oxygen, glucose, baseline nutrients): Do NOT solve a central ODE. Instead, clamp their concentration in the central compartment Sc to their steady physiological blood level Cj_homeo (a fixed boundary condition):
    Cj(t,c) = Cj(t,c') = Cj(t,ti) = Cj_homeo   for all ti in Nc
-   Aj(t,ai) = Cj_homeo * Vj(ai)               for all ai in Sc
+   Aj(t,ai) = Cj_homeo * AVj(ai)               for all ai in Sc
 
 For poorly perfused grids a in Sp, we still solve dAj(t,a)/dt as before using the clamped Sc values as the supply boundary. 
 This preserves realistic hypoxia and starvation gradients in Sp while keeping arterial blood levels stable.
+3) Endogenous / Tumor-Produced Substances (e.g., MMP enzymes, metabolic acid/lactate, necrotic lysis signals):
+Unlike blood-supplied substances (Categories 1 and 2), locally secreted substances do NOT instantaneously equilibrate with systemic blood c in well-perfused grids Nc (forcing C_q(t,ti) = C_q(t,c) would dilute local secretions across the entire body's central volume and artificially wipe them out at the invasive tumor rim).
 
-Note (Linear Uptake Approximation): Writing peripheral cellular consumption/binding as a linear sink -kej'(a)*Aj(t,a) is a low-concentration linear approximation of saturable Michaelis-Menten uptake (Vmax_j(a) * Cj(t,a) / (Km_j + Cj(t,a))). This linear form is valid when local concentration Cj(t,a) is well below the saturation constant Km_j; for high-concentration regimes where receptors or enzymes saturate, -kej'(a)*Aj(t,a) can be replaced directly by the Michaelis-Menten term.
+Instead, for any tumor-produced substance q:
+- Clamp systemic central plasma concentration to its constant physiological baseline C_q_homeo (for MMP or necrotic lysis, C_q_homeo = 0; for buffered solutes like baseline acid/lactate, C_q_homeo > 0).
+- Solve the local transport ODE across ALL tumor and healthy-margin grids i (both Nc and Np), where blood acts as a local washout/buffering exchange with transfer rate k_q(i,c) (higher in well-perfused Nc grids, lower in poorly perfused Np grids):
+
+dAq(t,i)/dt = Prod_q(t,i)
+              + Sum over j in Nbr_i of [ k_q(j,i) * Aq(t,j) - k_q(i,j) * Aq(t,i) ]
+              - k_q(i,c) * [ Aq(t,i) - C_q_homeo * AVq(i,t) ]
+              - (k_decay_q + keq'(i)) * Aq(t,i)
+
+Where:
+- Prod_q(t,i) >= 0 is the local production/release rate of substance q inside grid i (defined by the specific biological module—e.g., live-cell secretion for MMP/acid, or death-event release for lysis—and held quasi-static over small step dt).
+- k_q(i,j) is the neighbor-to-neighbor diffusion transfer rate satisfying k_q(i,j)*AVq(i,t) = k_q(j,i)*AVq(j,t).
+- -k_q(i,c) * [Aq(t,i) - C_q_homeo * AVq(i,t)] is net blood washout/buffering derived directly from detailed balance k_q(c,i)*AVq(c) = k_q(i,c)*AVq(i,t). (When C_q_homeo = 0, this simplifies directly to -k_q(i,c) * Aq(t,i).)
+- k_decay_q >= 0 is natural enzymatic breakdown or inactivation rate (e.g., MMP inhibition by TIMPs).
+- keq'(i) >= 0 is optional local cellular uptake/binding rate (0 if cells do not consume substance q).
+
+Concentration is recovered as usual via Cq(t,i) = Aq(t,i) / AVq(i,t), and its Hill response hq(t,i) plugs directly into the PD hazard layer (setting PD sensitivities to 0 if substance q acts only on non-PD modules like ECM).
 
 2)Inspiration from traditional ABM models
 
@@ -601,21 +619,244 @@ The Markov model will determine the transitions between cellular states within e
 
 Each grid i will be represented by:
 
-G_i(t) = (Omega_i(t), V_i(t), N_i(t), C_i(t), A_i(t))
+G_i(t) = (Omega_i, V_geom_i, V_phys_i(t), N_i(t), C_i(t), Nbr_i)
 
 where:
 
-- Omega_i(t) = spatial boundaries and position of grid i at time t.
-- V_i(t) = volume of grid i at time t.
+- Omega_i = spatial boundaries and position of grid i. We using a fixed 3D Eulerian grid, so this boundary is constant over time.
+- V_geom_i = volume of grid i. We are using a fixed 3D Eulerian grid, so this volume is constant over time.
+- V_phys_i(t) = actual physical volume of tissue material currently inside grid i at time t (cells, ECM, fluid, dead debris, and other modeled components). It may not match V_geom_i if the grid is overstuffed or underfilled. If overstaffed, it moves to less stuffed places
 - N_i(t) = vector containing the number of cells belonging to a partiqular type/state(Includes cancerous and non cancerous cell of diffrent types as well) at time t.
-- C_i(t) = vector containing local concentrations of drugs, oxygen, nutrients and other relevant substances at time t.
-- A_i(t) = set of neighbouring grids connected to grid i at time t.
+- C_i(t) = vector containing local concentrations of drugs, oxygen, nutrients and other relevant substances at time t. We get it from the PK/PD model from before
+- Nbr_i(t) = set of neighbouring grids connected to grid i at time t.
+
+i represents the index of the grid. Now as time passes, new index may be created. 
+Once new grid is created, V_geom_i and Omega_i will remain constant. If a grid splits itself then also constant cuz the original grid is still there along with the new ones. We just stop calculating for the orignial grid. Same logic if they merge
+Nbr_i(t) varies with time kind of but not really. In the sense, the neighbour grid may get split so we may have diffrent neighbors. But at the same time, not really a problem cuz updating it is very easy
+
 
 The population vector can be represented as:
 
 N_i(t) = (N_i1(t), N_i2(t), ..., N_ik(t), ..., N_in(t))
 
 where N_ik(t) is the number of cells in state k within grid i at time t, and n is the total number of possible cellular states.
+
+
+Spatial Arrangement (Fixed 3D Eulerian Grid with Adaptive Refinement):
+
+Instead of letting grids stretch or shrink like balloons (which creates messy 3D overlaps, empty gaps, and tangled boundaries), we use a Fixed 3D Eulerian Grid.
+
+We divide a 3D spatial region covering BOTH the initial tumor mass AND a surrounding margin of healthy tissue into fixed, non-overlapping cuboidal boxes (voxels), just like 3D pixels in an MRI scan. 
+We increase the number of boxes when the surrounding margin of healthy tissue is decrease. Because we want to keep a buffer layer of healthy-tissue boxes around the expanding tumor boundary.
+
+Because the grid boxes stay fixed in space:
+- Each grid i has a fixed spatial boundary Omega_i and a fixed geometric box volume V_geom_i.
+- Its shared boundary face areas Area_ij(shared face area between neighboring grids i and j), and center-to-center distances d_ij(distance between the centers of i and j) stay constant over time.
+- These geometric properties ONLY change when we intentionally refine or coarsen spatial resolution via clean splitting (e.g., chopping 1 cube into 8 smaller fixed sub-cubes) or merging (combining small uniform sub-cubes back into 1 larger cube).
+
+How tumor growth, inflammation, shrinkage, and spread work on fixed boxes:
+1) Growth, swelling, and inflammation:
+   When cells divide, swell, or inflammatory fluid and immune cells enter grid i, the physical tissue volume V_phys_i(t) becomes larger than the box capacity V_geom_i. Because the box is overstuffed, positive local mechanical pressure P_i(t) builds up and physically pushes excess cells and interstitial fluid across shared faces Area_ij into lower-pressure neighboring boxes.
+2) Shrinkage and clearance:
+   When treatment kills tumor cells and dead debris clears out, V_phys_i(t) drops below V_geom_i. Local pressure drops below neighboring boxes, pulling interstitial fluid and surrounding healthy tissue inward so no fake empty air pockets form.
+3) Tumor expansion and spread:
+   The boxes themselves never move, just like pixels on a screen. As cancer cells are pushed outward by pressure (advection) or actively crawl (motility) into the surrounding healthy-tissue margin boxes, more boxes become occupied by tumor cells. Total tumor volume and shape evolve smoothly across the grid, and this fixed-voxel layout maps directly onto follow-up MRI/CT scans without needing mesh remapping.
+4) Role of splitting and merging:
+   On a fixed Eulerian grid, we do NOT split a box because the box physically swelled. We split boxes to increase spatial resolution where tissue properties vary steeply (such as the tumor rim, drug-penetration fronts, or clonal boundaries), while keeping uniform healthy-tissue margin boxes coarse to save computation. We merge small sub-boxes back together when a region becomes uniform again.
+
+Equation related to volume and stuff:
+
+The total volume of a grid will be calculated as the sum of the volumes occupied by its cellular and non-cellular components.
+V_phys_i(t) = VolCell_i(t) + VolECM_i(t) + VolFluid_i(t) + VolDead_i(t) + VolOther_i(t)
+
+Here, the different components are defined as mutually exclusive physical volumes to prevent double counting.
+
+1) The cellular volume of a grid will depend on the number of cells belonging to each cellular state and their average individual cell volume.
+   VolCell_i(t) = sum over k of [N_ik(t) * cellSize_ik(t)]
+   where cellSize_ik(t) represents the average volume of an individual cell of state k within grid i at time t.
+
+   Unlike a fixed cell-volume assumption, this quantity will be allowed to change according to local environmental conditions and treatment exposure. This is because cells may undergo swelling or shrinkage depending on factors such as drug concentration, osmotic conditions and cellular state.
+   To model this, we first define a target cell volume:   
+   targetCellSize_ik(t) = baseCellSize_k * exp(cellEffect_ik(t))
+   where baseCellSize_k represents the average cell volume of state k under reference conditions.
+
+   The effect of local conditions and treatment can initially be represented as:
+   cellEffect_ik(t) = sum over q of [beta_kq * (C_iq(t)/(K_kq + C_iq(t)) - Cref_q/(K_kq + Cref_q))]
+   where:
+   - q represents a particular drug or other relevant substance.
+   - C_iq(t) is the concentration of substance q in grid i at time t, taken from the existing concentration vector.
+   - beta_kq represents the strength and direction of the effect of substance q on the cell volume of state k. It may be positive or negative.
+   - K_kq is the concentration at which the saturating response reaches half of its maximum.
+   - Cref_q is the reference concentration under which the baseline cell volume is defined.
+
+   The actual cell volume may not immediately reach the target value. Therefore, we use a gradual adjustment:
+   cellSize_ik(t+dt) = cellSize_ik(t) + [targetCellSize_ik(t) - cellSize_ik(t)] * [1 - exp(-dt/cellSizeResponseTime_k)]
+   where cellSizeResponseTime_k determines how quickly cells of state k adjust their volume towards the target value.
+
+   This allows the model to represent both the magnitude and the time-dependent nature of cell swelling and shrinkage.
+   The parameters of this formulation should be estimated from measurements of cell volume under different treatment concentrations and environmental conditions. The exact concentration-response function may be modified if experimental observations show a more complex or non-monotonic relationship.
+
+2) The extracellular matrix(Due no non cell like collagen and stuff) may change over time due to its production by tumour and stromal cells, degradation by enzymes and other processes.
+   
+   Let ECMamount_i(t) represent the amount of dry extracellular matrix material in grid i.
+   Its evolution can be represented as:
+   ECMamount_i(t+dt) = ECMamount_i(t) + [ECMsynthesisRate_i(t) - ECMdegradationRate_i(t)] * dt
+
+   The synthesis rate may depend on the populations of cells producing extracellular matrix:
+   ECMsynthesisRate_i(t) = sum over k of [ECMproductionPerCell_k * N_ik(t)]
+
+   The degradation rate may be represented as:
+   ECMdegradationRate_i(t) = ECMdegradationCoeff_i(t) * ECMamount_i(t)
+
+
+   Matrix-degrading enzymes (MMP) are modeled as a Category 3 (tumor-produced) substance in the PK transport layer with baseline plasma level C_MMP_homeo = 0, natural inactivation rate k_decay_MMP, and local cellular production rate:
+   Prod_MMP(t,i) = Sum over k of [ p_mmp_k * N_ik(t) ]
+   where p_mmp_k >= 0 is the MMP secretion rate per cell of state k (highest for invasive cancer clones, fibroblasts, and macrophages). Note that because MMP acts on the extracellular matrix rather than directly on cellular state transitions, its direct PD hazard sensitivities can be set to 0.
+   Using the local MMP concentration C_MMP(t,i) and its Hill response h_MMP(t,i):
+
+   h_MMP(t,i) = C_MMP(t,i)^n_mmp / (K_mmp^n_mmp + C_MMP(t,i)^n_mmp)
+   
+   where K_mmp is the half-maximal MMP concentration and n_mmp is the Hill coefficient, we define the effective ECM degradation coefficient:
+   ECMdegradationCoeff_i(t) = (k_deg_0 + k_deg_max * h_MMP(t,i))
+                              * exp(Sum over q != MMP of [ beta_deg_q * h_q(t,i) ])
+   
+   Where:
+   - k_deg_0 >= 0 is baseline spontaneous ECM turnover.
+   - k_deg_max is maximum MMP-driven degradation rate.
+   - beta_deg_q captures how other substances q (e.g., acidosis boosting protease activity or MMP-inhibitor drugs suppressing breakdown) modulate ECM degradation.
+
+
+   The physical volume occupied by the extracellular matrix will then be:
+   VolECM_i(t) = ECMamount_i(t) * ECMhydratedSpecificVolume_i(t)
+   where ECMhydratedSpecificVolume_i represents the volume occupied per unit of dry matrix material, including its associated bound water. TODO:For now it is only updated between scans. But in future decide if to explicitly model it or not
+
+   Safe non-negative update for ECMamount_i over small dt (holding S_ecm = ECMsynthesisRate_i and D_ecm = ECMdegradationCoeff_i quasi-static over [t, t+dt]):
+   If D_ecm > 0:
+   ECMamount_i(t+dt) = ECMamount_i(t) * exp(-D_ecm * dt) + (S_ecm / D_ecm) * (1 - exp(-D_ecm * dt))
+   Else:
+   ECMamount_i(t+dt) = ECMamount_i(t) + S_ecm * dt
+
+3) The free interstitial fluid volume will exclude water already included in the hydrated ECM volume.
+   The interstitial fluid volume will change due to fluid exchange with blood vessels, neighbouring grids, lymphatic drainage and water movement between cells and their surroundings.
+   It can be represented as:
+   VolFluid_i(t+dt) = VolFluid_i(t) + [netFluidExchange_i(t) - cellWaterShiftRate_i(t) + deathWaterReleaseRate_i(t)] * dt
+   where 
+   - netFluidExchange_i represents the net rate of fluid entering grid i from external sources and neighbouring grids, after accounting for fluid outflow and drainage.
+   - cellWaterShiftRate_i represents the net rate of water movement into or out of cells due to swelling or shrinkage.
+   - deathWaterReleaseRate_i represents the rate of water released from cells that have died and at the moment of death (shrinkage/lysis) 
+   
+   The net movement of water into cells due to swelling can be approximated as:
+   cellWaterShiftRate_i(t) = sum over k of [N_ik(t) * (cellSize_ik(t+dt) - cellSize_ik(t)) / dt]
+   A positive value represents net water movement from the interstitial fluid into the cells, whereas a negative value represents net water release from cells into the interstitial space.
+   This approximation assumes that changes in individual cell volume in the swelling model are caused by water movement. If cellular biomass accumulation is modelled separately, its contribution should be accounted for separately.
+   
+
+   Interstitial Fluid Lower-Bound Cap on Cellular Swelling:
+   To ensure free interstitial fluid volume never drops below a physical minimum VolFluid_min_i >= 0, we compute the maximum water volume available for cellular uptake over step dt:
+   dV_avail_i = max(0, VolFluid_i(t) + (netFluidExchange_i(t) + deathWaterReleaseRate_i(t)) * dt - VolFluid_min_i)
+   First compute the unconstrained cell size update cellSize_ik_raw(t+dt) for each state k, and let:
+   dV_ik_raw = cellSize_ik_raw(t+dt) - cellSize_ik(t)
+   dV_swell_req_i = Sum over k of [ N_ik(t) * dV_ik_raw ]
+   - If dV_swell_req_i <= dV_avail_i:
+     Swelling is feasible; set cellSize_ik(t+dt) = cellSize_ik_raw(t+dt).
+   - If dV_swell_req_i > dV_avail_i:
+     Only scale down the swelling states (where dV_ik_raw > 0) so net water drawn equals dV_avail_i:
+     Let dV_pos = Sum over k with dV_ik_raw > 0 of [ N_ik(t) * dV_ik_raw ]
+     Let dV_neg = Sum over k with dV_ik_raw < 0 of [ N_ik(t) * (-dV_ik_raw) ]   (water released by shrinking cells)
+     alpha_i = min(1, (dV_avail_i + dV_neg) / dV_pos)
+     For states with dV_ik_raw > 0: cellSize_ik(t+dt) = cellSize_ik(t) + alpha_i * dV_ik_raw
+     For states with dV_ik_raw <= 0: cellSize_ik(t+dt) = cellSize_ik_raw(t+dt)
+   Then compute cellWaterShiftRate_i(t) using these capped cellSize_ik(t+dt) values. This guarantees VolFluid_i(t+dt) >= VolFluid_min_i strictly.
+
+4) When a cell dies, its physical volume changes depending on the death pathway (apoptosis causes shrinkage and water efflux; necrosis causes pre-death swelling captured by cellSize_ik(t), followed by membrane rupture/lysis that releases intracellular water). 
+   Innitially in the markov chain, death is a state transition and no stage exist after it because that is the end. But we have to know what type of death(necrosis, apoptosis or more)
+   For that we introduce a stage after death. Where we do death->type of death transition. This is the stage 2 of the 3 stage Markov chain that is only triggered when a cell enters the death state. The concept is similar to reproduction or mutation etc etc. So similar maths apply. Not redoing it again
+   
+   From the Markov step over [t, t+dt], let delta_D_ik_true(t,mode) be the number of cells of state k in grid i that transitioned specifically to the Death state (Sum_Indicator_k_Death ONLY -- excluding dividing parents) where mode is the type of death, e.g., necrosis, apoptosis, etc.
+   gamma_k(mode) = fraction of the dead-cell(that died via `mode` of death) volume that remains as solid/residual debris (the rest is released as water into the interstitial fluid).
+   
+   We restrict gamma_k(mode) to (0, 1]. 
+   Any pre-death swelling (such as necrotic oncosis before membrane rupture) is already captured dynamically by cellSize_ik(t) while the cell is still alive in high-damage states. 
+   At the moment of death, the cell either shrinks (apoptosis, roughly 0.45-0.70) or ruptures and spills intracellular water (necrosis, roughly 0.25-0.40), so its retained solid-debris volume never exceeds its pre-death volume.
+   
+   The new solid/residual dead debris volume entering VolDead_i is:
+   VolDead_inflow_i(t) = Sum over k, mode of [ gamma_k(mode) * delta_D_ik_true(t,mode) * cellSize_ik(t) ]
+   
+   
+   The remaining fraction (1 - gamma_k(mode)) is intracellular water released directly into the free interstitial fluid upon cell shrinkage or lysis:
+   deathWaterReleaseRate_i(t) = (1 / dt) * Sum over k, mode of [ (1 - gamma_k(mode)) * delta_D_ik_true(t,mode) * cellSize_ik(t) ]
+   
+   (Note: Because gamma_k(mode) <= 1, deathWaterReleaseRate_i(t) >= 0 always, so it never threatens the VolFluid_min lower bound, and total tissue volume is strictly conserved at the instant of death:
+   VolDead_inflow_i + deathWaterReleaseRate_i * dt = Sum over k of [ delta_D_ik_true(t,mode) * cellSize_ik(t) ].
+   As a simpler first-order approximation when death modes are not separated, setting gamma_k = 1 removes the fluid release term at the cost of temporarily counting dead-cell water inside VolDead_i until clearance.)
+   
+   Let M_i(t) be the number of active macrophages in grid i at time t (tracked as a specific sub-population inside the non-cancer cell count N_i^(t) so their volume is already included in VolCell_i(t) without double-counting).
+   Define the local dead-debris volume fraction:
+   phi_dead_i(t) = VolDead_i(t) / V_geom_i
+   
+   Macrophages enter grid i from blood/perfusion at baseline rate s_M_i (higher in well-perfused Nc grids, lower in poorly perfused Np grids), with extra recruitment triggered when dead debris builds up, and exit/die via natural turnover plus chemotherapy toxicity:
+   
+   dM_i/dt = s_M_i * V_geom_i * (1 + eta_M * (phi_dead_i(t) / (phi_rec + phi_dead_i(t))))
+             - (d_M0 + d_M_chemo(C_i(t))) * M_i(t)
+   
+   Where:
+   - s_M_i = baseline macrophage influx per unit grid volume (scales with local perfusion).
+   - eta_M >= 0 = maximum fold-increase in macrophage recruitment due to necrotic debris signals.
+   - phi_rec = debris volume fraction at which extra macrophage recruitment reaches half its maximum.
+   - d_M0 = natural macrophage turnover / emigration rate.
+   - d_M_chemo(C_i(t)) = additional macrophage death/suppression rate due to local chemo concentration (computed using the same Hill-response form).
+   Note: Because influx scales with V_geom_i and recruitment uses the dimensionless fraction phi_dead_i, M_i(t) is strictly conserved on merge (M_new = M_i + M_j) and splits cleanly via Multinomial weights just like other cells.
+   
+   Dead debris is removed through two parallel pathways:
+   - Passive autolysis / enzymatic breakdown and drainage at rate k_auto_i (higher in Nc, low in hypoxic Np).
+   - Macrophage phagocytosis following saturable Michaelis-Menten kinetics:
+   
+   Total phagocytic volume clearance rate = (c_phag * M_i(t) * VolDead_i(t)) / (phi_m50 * V_geom_i + VolDead_i(t))
+   
+   Dividing by VolDead_i(t) gives the effective fractional phagocytic clearance rate:
+   k_phag_i(t) = (c_phag * M_i(t)) / (phi_m50 * V_geom_i + VolDead_i(t))
+               = (c_phag * (M_i(t) / V_geom_i)) / (phi_m50 + phi_dead_i(t))
+   
+   Where:
+   - c_phag = maximum dead-cell volume a single macrophage can clear per unit time.
+   - phi_m50 = dead-debris volume fraction at which macrophage clearance reaches half of its maximum speed (using K_m_i = phi_m50 * V_geom_i guarantees the clearance rate does NOT change artificially when a grid splits or merges).
+   
+   Total effective fractional clearance rate:
+   k_clear_i(t) = k_auto_i + k_phag_i(t)
+   
+   Holding k_clear_i(t) quasi-static over small dt (using values at time t) gives a strictly non-negative exponential update:
+   
+   VolDead_i(t+dt) = VolDead_i(t) * exp(-k_clear_i(t) * dt) + VolDead_inflow_i(t)
+   
+   Behavior check:
+   - When VolDead_i is small (phi_dead_i << phi_m50), clearance scales cleanly with local macrophage density M_i / V_geom_i.
+   - When massive chemo-induced cell death floods the grid (phi_dead_i >> phi_m50), phagocytic clearance saturates at c_phag * M_i(t) per unit time, so necrotic debris piles up realistically until more macrophages arrive or chemo stops suppressing M_i(t).
+   - When the full immune module is added later, M_i(t) can also respond to the global circulating white blood cell / monocyte level (e.g. scaling s_M_i with W(t)/W0 from the Friberg bone-marrow model) and trigger adaptive T-cell priming via cleared debris.
+
+5) The remaining volume will contain explicitly modelled physical components that are not already included in cellular volume, ECM volume or interstitial fluid volume.
+   
+   These may include:
+   
+   - Blood-vessel lumen volume within the grid.
+   - Other relevant acellular deposits, if present.
+   
+   The corresponding volume will be calculated as the sum of the volumes of these individually modelled components.
+   
+   Components should only be included once. For example, living endothelial cells belong in the cellular population, whereas the vascular lumen belongs in this additional volume category.
+   
+   If no additional components are being modelled, VolOther_i(t) can be set to zero.
+   
+   The initial volumes of the different components can be estimated using available tissue measurements and imaging.
+   
+   For example, cell populations and average cell sizes can be estimated from cell counts and image-based cell-volume measurements. ECM content can be estimated using matrix staining and tissue measurements. Interstitial fluid and vascular volumes can be estimated using suitable imaging or tissue measurements.
+   
+   After initialisation, the different components will be updated through their respective evolution equations at each simulation time step.
+   
+   The resulting total grid volume will therefore reflect changes in cellular population, individual cell volume, extracellular matrix, interstitial fluid and other explicitly modelled components.
+   
+   This approach allows the model to represent changes in tumour volume caused not only by changes in the number of cells, but also by changes in the physical volume and composition of the tissue.
+   
+   We may also update the volume data based on any new imaging data we recieve(To be dont in future cuz not simple to implement cuz have to track of vector and all that)
 
 
 The Markov model will operate independently on the cell populations within each grid, using the local environmental conditions and treatment concentrations of that grid.
@@ -667,13 +908,13 @@ To calculate p_ik(t) and p_ijk(t), we will first define a migration rate between
 
 Let r_ijk(t) represent the migration rate of cells of state k from grid i to grid j at time t. We define:
 
-r_ijk(t) = (D_k * A_ij(t) / (V_i(t) * d_ij(t))) * S_ijk(t)
+r_ijk(t) = (D_k * Area_ij / (V_geom_i * d_ij(t))) * S_ijk(t)
 
 where:
 
 - D_k = effective migration coefficient of cells of state k.
-- A_ij(t) = shared boundary area between grids i and j.
-- V_i(t) = volume of grid i.
+- Area_ij = shared boundary area between grids i and j.
+- V_geom_i = volume of grid i.
 - d_ij(t) = distance between the centres of grids i and j.
 - S_ijk(t) = a dimensionless factor representing the influence of local tissue properties and the suitability of grid j for cells of state k.
 
@@ -707,201 +948,8 @@ where S(u) = exp(-integrate from t-dt to u of R_ik(v) dv) is the survival functi
 where R_ik(v) = Sum over j of r_ijk(v) is the total migration rate out of grid i for cells of state k at time v.
 
 
-The total volume of a grid will be calculated as the sum of the volumes occupied by its cellular and non-cellular components.
 
-V_i(t) = VolCell_i(t) + VolECM_i(t) + VolFluid_i(t) + VolOther_i(t)
-
-Here, the different components are defined as mutually exclusive physical volumes to prevent double counting.
-
-The cellular volume of a grid will depend on the number of cells belonging to each cellular state and their average individual cell volume.
-
-VolCell_i(t) = sum over k of [N_ik(t) * cellSize_ik(t)]
-
-where cellSize_ik(t) represents the average volume of an individual cell of state k within grid i at time t.
-
-Unlike a fixed cell-volume assumption, this quantity will be allowed to change according to local environmental conditions and treatment exposure. This is because cells may undergo swelling or shrinkage depending on factors such as drug concentration, osmotic conditions and cellular state.
-
-To model this, we first define a target cell volume:
-
-targetCellSize_ik(t) = baseCellSize_k * exp(cellEffect_ik(t))
-
-where baseCellSize_k represents the average cell volume of state k under reference conditions.
-
-The effect of local conditions and treatment can initially be represented as:
-
-cellEffect_ik(t) = sum over q of [beta_kq * (C_iq(t)/(K_kq + C_iq(t)) - Cref_q/(K_kq + Cref_q))]
-
-where:
-
-- q represents a particular drug or other relevant substance.
-- C_iq(t) is the concentration of substance q in grid i at time t, taken from the existing concentration vector.
-- beta_kq represents the strength and direction of the effect of substance q on the cell volume of state k. It may be positive or negative.
-- K_kq is the concentration at which the saturating response reaches half of its maximum.
-- Cref_q is the reference concentration under which the baseline cell volume is defined.
-
-The actual cell volume may not immediately reach the target value. Therefore, we use a gradual adjustment:
-
-cellSize_ik(t+dt) = cellSize_ik(t) + [targetCellSize_ik(t) - cellSize_ik(t)] * [1 - exp(-dt/cellSizeResponseTime_k)]
-
-where cellSizeResponseTime_k determines how quickly cells of state k adjust their volume towards the target value.
-
-This allows the model to represent both the magnitude and the time-dependent nature of cell swelling and shrinkage.
-
-The parameters of this formulation should be estimated from measurements of cell volume under different treatment concentrations and environmental conditions. The exact concentration-response function may be modified if experimental observations show a more complex or non-monotonic relationship.
-
-
-
-The extracellular matrix(Due no non cell like collagen and stuff) may change over time due to its production by tumour and stromal cells, degradation by enzymes and other processes.
-
-Let ECMamount_i(t) represent the amount of dry extracellular matrix material in grid i.
-
-Its evolution can be represented as:
-
-ECMamount_i(t+dt) = ECMamount_i(t) + [ECMsynthesisRate_i(t) - ECMdegradationRate_i(t)] * dt
-
-The synthesis rate may depend on the populations of cells producing extracellular matrix:
-
-ECMsynthesisRate_i(t) = sum over k of [ECMproductionPerCell_k * N_ik(t)]
-
-The degradation rate may be represented as:
-
-ECMdegradationRate_i(t) = ECMdegradationCoeff_i(t) * ECMamount_i(t)
-
-The physical volume occupied by the extracellular matrix will then be:
-
-VolECM_i(t) = ECMamount_i(t) * ECMhydratedSpecificVolume_i(t)
-
-where ECMhydratedSpecificVolume_i represents the volume occupied per unit of dry matrix material, including its associated bound water.
-
-Initially, this parameter may be treated as constant. It can later be made dynamic to account for changes in matrix hydration and composition.
-
-The free interstitial fluid volume will exclude water already included in the hydrated ECM volume.
-
-
-The interstitial fluid volume will change due to fluid exchange with blood vessels, neighbouring grids, lymphatic drainage and water movement between cells and their surroundings.
-
-It can be represented as:
-
-VolFluid_i(t+dt) = VolFluid_i(t) + [netFluidExchange_i(t) - cellWaterShiftRate_i(t)] * dt
-
-where netFluidExchange_i represents the net rate of fluid entering grid i from external sources and neighbouring grids, after accounting for fluid outflow and drainage.
-
-The net movement of water into cells due to swelling can be approximated as:
-
-cellWaterShiftRate_i(t) = sum over k of [N_ik(t) * (cellSize_ik(t+dt) - cellSize_ik(t)) / dt]
-
-A positive value represents net water movement from the interstitial fluid into the cells, whereas a negative value represents net water release from cells into the interstitial space.
-
-This approximation assumes that changes in individual cell volume in the swelling model are caused by water movement. If cellular biomass accumulation is modelled separately, its contribution should be accounted for separately.
-
-The fluid balance must ensure that the available fluid volume is sufficient to support the predicted cellular swelling.
-
-
-The remaining volume will contain explicitly modelled physical components that are not already included in cellular volume, ECM volume or interstitial fluid volume.
-
-These may include:
-
-- Blood-vessel lumen volume within the grid.
-- Necrotic material and dead-cell debris that have not yet been cleared.
-- Other relevant acellular deposits, if present.
-
-The corresponding volume will be calculated as the sum of the volumes of these individually modelled components.
-
-Components should only be included once. For example, living endothelial cells belong in the cellular population, whereas the vascular lumen belongs in this additional volume category.
-
-If no additional components are being modelled, VolOther_i(t) can be set to zero.
-
-The initial volumes of the different components can be estimated using available tissue measurements and imaging.
-
-For example, cell populations and average cell sizes can be estimated from cell counts and image-based cell-volume measurements. ECM content can be estimated using matrix staining and tissue measurements. Interstitial fluid and vascular volumes can be estimated using suitable imaging or tissue measurements.
-
-After initialisation, the different components will be updated through their respective evolution equations at each simulation time step.
-
-The resulting total grid volume will therefore reflect changes in cellular population, individual cell volume, extracellular matrix, interstitial fluid and other explicitly modelled components.
-
-This approach allows the model to represent changes in tumour volume caused not only by changes in the number of cells, but also by changes in the physical volume and composition of the tissue.
-
-We may also update the volume data based on any new imaging data we recieve(To be dont in future cuz not simple to implement cuz have to track of vector and all that)
-
-A grid may be divided into smaller grids when its volume becomes too large or when the spatial heterogeneity within that grid becomes too high.
-
-The splitting condition can be expressed as:
-
-Split grid i if:
-
-V_i > V_max OR E_i > E_max
-
-where:
-
-- V_max is the maximum permitted grid volume.
-- E_i is an estimate of the spatial heterogeneity or approximation error within grid i.
-- E_max is the maximum acceptable heterogeneity threshold for merging/spliting.
-
-To get E_i, we first divide the grid i into smaller grids(Maybe 10 smaller grid of equal size or even more division based on size of the original grid i). The population of each cellular state will be distributed among the smaller grids according to estimated spatial weights(As discussed below) i,e not uniformly divided cuz that defeats the point
-Then we check how similar the divided grids are using Bias-corrected Cramer's V (Bergsma 2013) on these smaller subdivided grids. This is our E_i
-
-The heterogeneity measure should account for spatial differences within the grid, such as variations in cell density, cellular-state distribution and local substance concentrations.
-
-The exact form of E_i will depend on how the within-grid spatial distribution is estimated.
-
-When a grid is split into smaller grids, its total cell population and volume must be preserved.
-
-If grid i is divided into m smaller grids, then:
-
-sum over j of V_ij = V_i
-
-and, for every cellular state k:
-
-sum over j of N_ij,k = N_i,k
-
-The population of each cellular state will be distributed among the smaller grids according to estimated spatial weights:
-
-N_ij,k = w_ij,k * N_i,k
-
-where:
-
-sum over j of w_ij,k = 1
-
-The weights will represent the estimated proportion of cells of state k assigned to each new grid. They should be based on available spatial information rather than assuming an equal distribution in every case.
-
-The same principle will apply to local substance amounts and other relevant tissue components.
-
-Splitting a grid will only change the spatial representation of the tumour. It must not independently generate additional cells, substances or tissue volume.
-
-
-Neighbouring grids may be merged when their volumes are sufficiently small and their internal conditions are sufficiently similar. This merging only happens after the spliting of grids. Not before cuz that will be stupid(Maybe we divided it too small. We fix it here. If we merge before then this wont be possible). This step is optional and in some cases can increas computational effeciency
-
-A possible merging condition is:
-
-Merge grids i and j if:
-
-V_i < V_min AND V_j < V_min AND D_ij < D_max
-i and j are neighbours with shared boundary
-Note we may only use the criteria V_i < V_min AND V_j < V_min if calculating D_ij is too expensive computationally for every pair of neighbouring grids
-
-where:
-
-- V_min is the minimum grid volume below which merging may be considered.
-- D_ij measures the difference between the relevant properties of the two grids. D_ij = Bias corrected Cramer's V (Bergsma 2013) between the two grids.
-- D_max is the maximum permitted difference for merging/spliting.
-
-The difference measure may account for cellular-state distributions, cell density and local substance concentrations.
-
-After merging, the new grid will have:
-
-V_new = V_i + V_j
-
-N_new,k = N_i,k + N_j,k
-
-For a substance with concentration C in the two grids, the merged concentration will be calculated using the total amount of that substance:
-
-C_new = (C_i * V_i + C_j * V_j) / (V_i + V_j)
-
-This concentration calculation assumes that the same compartment and concentration definition are being used in both grids.
-
-The new grid will also inherit the combined spatial boundaries and an updated set of neighbouring grids.
-
-Whenever grids are split, merged or changed in volume, their spatial connections must also be updated.
+TODO:How to choose V_max, V_min, E_max and D_max?
 
 
 TODO:Implement the PD model for getting the transition matrix and also relevent metabolites
