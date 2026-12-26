@@ -948,7 +948,231 @@ Mechanical Crowding, Solid Pressure, and Updated Cell Migration/Advection:
       
       Note (Operator Splitting): Running local Markov transitions before spatial migration assumes dt is small enough that a single cell rarely changes state and crosses a grid face in the same step. After migration updates N_ik_new(t), VolCell_i is recomputed using the updated cell counts.
 
+Interstitial Fluid Pressure P_fluid_i(t) and Net Fluid Exchange (netFluidExchange_i):
 
+1) Local Interstitial Fluid Pressure P_fluid_i(t):
+   While P_solid_i(t) tracks solid-on-solid cell/matrix compression, interstitial fluid pressure P_fluid_i(t) responds to total volume mismatch (cells + ECM + dead debris + fluid + other) inside fixed box V_geom_i:
+   
+   P_fluid_i(t) = P_0 + K_fluid * ((V_phys_i(t) / V_geom_i) - 1)
+   
+   Where:
+   - P_0 = baseline homeostatic interstitial fluid pressure when V_phys_i = V_geom_i.
+   - K_fluid > 0 = effective bulk fluid stiffness (overfilling raises P_fluid_i and drives fluid out; underfilling after debris clearance lowers P_fluid_i and draws fluid back in).
+
+
+2) Net Fluid Exchange Rate netFluidExchange_i(t) (volume per unit time):
+   Free interstitial fluid enters or leaves grid i through three physical pathways (Baxter-Jain interstitial transport): capillary filtration (Starling's law), one-way lymphatic drainage, and porous neighbor-to-neighbor flow (Darcy's law):
+   
+   netFluidExchange_i(t) = Q_vasc_i(t) - Q_lymph_i(t) + Q_nbr_i(t)
+   
+a) Transvascular Blood-Vessel Exchange (Starling's Law):
+   Q_vasc_i(t) = L_vasc_i * V_geom_i * (P_cap_eff - P_fluid_i(t))
+   
+   Where:
+   - L_vasc_i >= 0 is vascular hydraulic filtration conductance per unit grid volume (high in well-perfused Nc grids, low/zero in poorly perfused Np grids).
+   - P_cap_eff is effective capillary driving pressure (capillary hydrostatic pressure minus net oncotic/osmotic pull).
+   - Behavior: When tumor pressure P_fluid_i rises near P_cap_eff, vascular leakage automatically stalls; when V_phys_i drops below V_geom_i after cell clearance, P_fluid_i falls and fluid refills the box from vessels.
+
+b) One-Way Lymphatic Drainage:
+   Q_lymph_i(t) = L_lymph_i * V_geom_i * max(0, P_fluid_i(t) - P_lymph)
+   
+   Where:
+   - L_lymph_i >= 0 is lymphatic drainage conductance per unit grid volume (positive in surrounding healthy-tissue margin grids; near 0 inside the tumor core where lymphatics are compressed/absent).
+   - P_lymph is lymphatic pressure threshold; max(0, ...) enforces one-way lymphatic valves.
+
+c) Neighbor-to-Neighbor Porous Fluid Flow (Darcy's Law):
+   Q_nbr_i(t) = Sum over j in Nbr_i(t) of [ kappa_ij(t) * (Area_ij / d_ij) * (P_fluid_j(t) - P_fluid_i(t)) ]
+   
+   Where:
+   - kappa_i(t) > 0 is hydraulic permeability of grid i (can be held constant in a first draft, or decrease with solid/ECM packing e.g. kappa_i = kappa_0 * exp(-c_perm * phi_solid_i(t))).
+   - kappa_ij(t) = 2 * kappa_i(t) * kappa_j(t) / (kappa_i(t) + kappa_j(t)) (harmonic mean guarantees exact flux symmetry between i and j, so total fluid moving across shared faces is strictly conserved).
+
+
+3) Per-Timestep Coupling Order (Preventing Circularity & Negative Fluid):
+   To avoid any circular dependency between VolFluid_i, V_phys_i, and P_fluid_i within a single step [t, t+dt]:
+   - Step 1 (Evaluate Pressures & Fluxes at time t): Using volumes at the start of step t, compute P_solid_i(t), P_fluid_i(t), and netFluidExchange_i(t).
+   - Step 2 (Local Transitions & Volume Updates): Run local Markov transitions (using phi_crowd_i(t)), update VolDead_i and deathWaterReleaseRate_i, update ECMamount_i and cellSize_ik (applying the VolFluid_min_i swelling cap with netFluidExchange_i(t) and deathWaterReleaseRate_i(t)), and update VolFluid_i(t+dt).
+   - Step 3 (Spatial Cell Transport): Run stochastic cell migration/advection F_ijk(t) using P_solid_i(t) (or P_solid computed from post-local volumes), update N_ik_new(t) and VolCell_i(t+dt), and recompute final V_phys_i(t+dt).
+   
+   Stability note: Choose dt small enough that outward fluid flow alone cannot drain VolFluid_i below VolFluid_min_i (or cap net outgoing vascular/lymphatic/Darcy flux at max(0, VolFluid_i(t) - VolFluid_min_i) / dt).
+
+4) Conservative Outgoing Fluid Flux Limiter (Guaranteeing VolFluid_i >= VolFluid_min_i):
+   Because high solid packing can keep P_fluid_i elevated even when VolFluid_i is close to VolFluid_min_i, unconstrained outward fluid flow alone could drain VolFluid_i below VolFluid_min_i even when cellular swelling is capped at zero. To prevent this without violating neighbor-to-neighbor water conservation, we limit outgoing fluxes symmetrically:
+
+a) Split raw fluxes into strictly non-negative inflow and outflow parts:
+   - Raw vascular inflow:  Q_vasc_in_i  = max(0,  Q_vasc_i(t))
+   - Raw vascular outflow: Q_vasc_out_i = max(0, -Q_vasc_i(t))
+   - Raw lymphatic outflow: Q_lymph_i(t) >= 0
+   - Raw directed Darcy outflow from grid i to each neighbor j in Nbr_i(t):
+     Q_raw_i_to_j = kappa_ij(t) * (Area_ij / d_ij) * max(0, P_fluid_i(t) - P_fluid_j(t))
+   
+   Total raw fluid outflow rate leaving grid i:
+   Q_out_raw_i = Q_vasc_out_i + Q_lymph_i(t) + Sum over j in Nbr_i(t) of Q_raw_i_to_j
+
+b) Compute per-grid outflow scaling factor beta_i in [0, 1]:
+   Let V_drain_max_i = max(0, VolFluid_i(t) - VolFluid_min_i)
+   If Q_out_raw_i * dt > V_drain_max_i:
+     beta_i = V_drain_max_i / (Q_out_raw_i * dt)
+   Else:
+     beta_i = 1
+
+c) Apply beta_i to all outgoing fluxes from grid i BEFORE summing neighbor inflows:
+   Q_i_to_j = beta_i * Q_raw_i_to_j          (used as outflow for i AND exact inflow for neighbor j)
+   Q_vasc_eff_i = Q_vasc_in_i - beta_i * Q_vasc_out_i
+   Q_lymph_eff_i = beta_i * Q_lymph_i(t)
+   
+   Final conservative net fluid exchange rate:
+   netFluidExchange_i(t) = Q_vasc_eff_i - Q_lymph_eff_i
+                           + Sum over j in Nbr_i(t) of [ Q_j_to_i - Q_i_to_j ]
+   
+   Guarantee: Because total outflow from grid i cannot exceed max(0, VolFluid_i(t) - VolFluid_min_i) and all inflows are non-negative, VolFluid_i(t) + netFluidExchange_i(t) * dt >= VolFluid_min_i holds strictly, inter-grid fluid mass is strictly conserved, and the Section 3 cellular swelling cap (alpha_i) works unchanged.
+
+PK-Grid Geometry Coupling and Adaptive Mesh Refinement (Split and Merge):
+
+(Notation note: Throughout this section, i and j index spatial grids while q indexes substances, avoiding index collision between grid neighbors and substance vectors.)
+
+
+1) Linking PK Apparent Volumes AV_q(i) and Transfer Rates k_q(i,j) to Fixed Box Geometry:
+
+Consistent with our piecewise-constant perfusion assumption between clinical imaging checkpoints, the apparent volume of distribution of substance q in fixed grid i scales directly with geometric box volume:
+
+AV_q(i) = K_part_q(i) * V_geom_i
+
+Where:
+- K_part_q(i) > 0 is the effective tissue-to-plasma partition (distribution) coefficient of substance q in grid i (calibrated from tissue properties/imaging and held piecewise-constant between scans; e.g., ~0.2-0.4 for purely extracellular drugs, higher for lipophilic or intracellularly accumulating drugs).
+
+Because V_geom_i is fixed between refinement events, AV_q(i) stays constant between scans, divides cleanly on a 1-to-8 split (AV_q(child) = AV_q(i) / 8), and sums exactly on an 8-to-1 merge (AV_q(P) = Sum of AV_q(children)).
+
+(Optional Dynamic Extension: If a substance distributes strictly within changing fluid/cell compartments between scans, AV_q(i,t) can be updated dynamically via AV_q(i,t) = VolFluid_i(t) + lambda_cell_q * VolCell_i(t) + lambda_ecm_q * VolECM_i(t). Whenever AV_q(i,t) changes, ALWAYS hold substance amount A_q(t,i) strictly conserved and recompute concentration via C_q(t,i) = A_q(t,i) / AV_q(i,t) so no substance mass is created or destroyed by volume shifts.)
+
+Geometry-Consistent Transfer Rate Constants k_q(i,j):
+To tie inter-grid PK transport directly to our Fixed Eulerian geometry and guarantee detailed balance automatically across mixed refinement levels, define the transfer rate constant from grid i to neighbor j in Nbr_i(t) as:
+
+k_q(i,j) = (D_eff_q_ij * Area_ij / d_ij) / AV_q(i)
+
+Where:
+- D_eff_q_i > 0 is the effective tissue diffusivity of substance q in grid i (piecewise-constant between scans, or optionally modulated by local ECM/solid packing).
+- D_eff_q_ij = 2 * D_eff_q_i * D_eff_q_j / (D_eff_q_i + D_eff_q_j) is the harmonic mean across the shared face (symmetric: D_eff_q_ij = D_eff_q_ji).
+
+Automatic Verification of PK Conservation Constraints:
+- Diffusion equilibrium (detailed balance):
+  k_q(i,j) * AV_q(i) = D_eff_q_ij * Area_ij / d_ij = k_q(j,i) * AV_q(j)
+  holds identically for every neighboring pair (i,j), even where a coarse box borders a finely split box.
+- Central-to-peripheral mass conservation (for any poorly perfused grid a in Sp):
+  k_q(c,a) * AV_q(c) = k_q(c',a) * AV_q(c') + Sum over i in Nc of [ k_q(ti,a) * AV_q(ti) ]
+  is recomputed cleanly whenever any grid bordering the Nc/Np interface splits or merges, while total central apparent volume AV_q(c) = AV_q(c') + Sum over i in Nc of AV_q(ti) stays strictly invariant under splits/merges inside Nc.
+
+
+2) Composite Grid Dissimilarity Metric (D_ij and E_i):
+
+To decide where spatial resolution must be refined or can be safely coarsened, we measure how different two neighboring grids i and j in Nbr_i(t) are using a bounded, dimensionless composite dissimilarity D_ij(t) in [0, 1] built from three scale-invariant components (replacing standalone Cramer's V, which breaks on empty grids and misses density or drug-front jumps):
+
+a) Cell-State Composition Dissimilarity d_comp_ij(t) in [0, 1] (Total Variation Distance):
+   Let N_tot_i(t) = Sum over k of N_ik(t) be total live cells in grid i, and p_ik(t) = N_ik(t) / N_tot_i(t).
+   - If N_tot_i > 0 and N_tot_j > 0:  d_comp_ij(t) = 0.5 * Sum over k of |p_ik(t) - p_jk(t)|
+   - If N_tot_i = 0 and N_tot_j = 0:  d_comp_ij(t) = 0
+   - If exactly one of N_tot_i or N_tot_j is 0:  d_comp_ij(t) = 1
+
+b) Physical Volume-Fraction / Packing Dissimilarity d_dens_ij(t) in [0, 1]:
+   Using scale-invariant volume fractions phi_cell_i = VolCell_i / V_geom_i, phi_ecm_i = VolECM_i / V_geom_i, phi_dead_i = VolDead_i / V_geom_i, and phi_fluid_i = VolFluid_i / V_geom_i:
+   d_dens_ij(t) = min(1, 0.5 * ( |phi_cell_i - phi_cell_j| + |phi_ecm_i - phi_ecm_j| + |phi_dead_i - phi_dead_j| + |phi_fluid_i - phi_fluid_j| ))
+
+c) Microenvironment / Substance Dissimilarity d_conc_ij(t) in [0, 1]:
+   Compare substances via their normalized Hill responses h_q(t,i) in [0, 1] (so different concentration units stay comparable and steep fronts near EC50_q drive refinement):
+   d_conc_ij(t) = max over q of [ omega_q * |h_q(t,i) - h_q(t,j)| ]
+   where omega_q in [0, 1] weights the importance of substance q (default omega_q = 1 for active drugs, oxygen, nutrients, MMP, and acid; 0 to ignore inactive substances).
+
+d) Combined Pairwise Dissimilarity and Local Heterogeneity Score:
+   D_ij(t) = w_comp * d_comp_ij(t) + w_dens * d_dens_ij(t) + w_conc * d_conc_ij(t)
+   where w_comp, w_dens, w_conc >= 0 and w_comp + w_dens + w_conc = 1.
+
+   Local heterogeneity score of grid i:
+   E_i(t) = max over j in Nbr_i(t) of D_ij(t)
+
+
+3) Adaptive Grid Splitting (1-to-8 Octree Refinement with Gradient Reconstruction):
+
+On a fixed 3D Eulerian grid, splitting increases spatial resolution where tissue gradients are steep (it is NOT triggered by V_phys_i swelling). When triggered, cuboidal box i (center x_i, volume V_geom_i) is subdivided along all three axes into 8 equal fixed sub-boxes m = 1, 2, ..., 8 (centers x_m, volumes V_geom_m = V_geom_i / 8).
+
+a) Splitting Trigger Condition:
+   Grid i splits at the end of a timestep if BOTH hold:
+   - Resolution floor: V_geom_i > V_min_box (prevents infinite subdivision and keeps boxes large enough for macroscopic volume/PK assumptions).
+   - Refinement need: E_i(t) > E_split (steep clone, packing, or substance gradient) OR grid i is a coarse healthy-margin box that cancer cells have just entered (keeps the invading tumor rim finely resolved).
+   (Optional 2:1 balance rule: If splitting grid i would make it more than one refinement level finer than any face neighbor j, split j as well to keep face geometry and gradients smooth.)
+
+b) Slope-Limited Sub-Grid Gradient Reconstruction:
+   To avoid artificial flat staircasing across the 8 sub-boxes, for any non-negative density or concentration field u defined at box centers:
+   - Estimate spatial gradient grad_u_i = (gx, gy, gz) from face neighbors j in Nbr_i(t) (central differences along x, y, z, or weighted least-squares fit of u_j - u_i = dot(grad_u_i, x_j - x_i) when neighbor sizes differ).
+   - Compute neighbor bounds u_min = min(u_i, min_{j in Nbr_i} u_j) and u_max = max(u_i, max_{j in Nbr_i} u_j).
+   - Choose the largest scalar slope limiter psi_i in [0, 1] such that every child value:
+     u_m = u_i + psi_i * dot(grad_u_i, x_m - x_i)   (m = 1..8)
+     satisfies max(u_floor, u_min) <= u_m <= u_max.
+     (Use u_floor = 0 for cell densities, ECM, dead debris, and concentrations; use u_floor = VolFluid_min_i / V_geom_i for interstitial fluid fraction so every child strictly satisfies VolFluid_m >= VolFluid_min_m.)
+   - Because the 8 sub-box centers are symmetric around x_i, Sum over m=1..8 of (x_m - x_i) = 0 identically, so (1/8) * Sum over m=1..8 of u_m = u_i EXACTLY.
+   - Define the exact conservation weights for field u:
+     If u_i > 0:  w_m(u) = u_m / (8 * u_i)    (strictly >= 0, with Sum_{m=1..8} w_m(u) = 1 exactly)
+     If u_i = 0:  w_m(u) = 1 / 8
+
+c) Conservative State Transfer to Children m = 1..8:
+   - Geometry, Classification & Intensive Parameters:
+     Each child receives fixed sub-box Omega_m, V_geom_m = V_geom_i / 8, VolFluid_min_m = VolFluid_min_i / 8, and inherits parent i's Nc/Np classification, K_part_q(m) = K_part_q(i) (giving AV_q(m) = AV_q(i) / 8), and intensive local parameters (L_vasc_i, L_lymph_i, s_M_i, k_auto_i, D_eff_q_i, kappa_i, phi_max_i).
+   - Discrete Cell Populations (Exact Integer Conservation):
+     For each state k with N_ik > 0, compute weights w_mk from density u = N_ik / V_geom_i and sample integer child counts:
+     (N_1k, N_2k, ..., N_8k) ~ Multinomial(N_ik, (w_1k, w_2k, ..., w_8k))
+     Each child inherits cellSize_mk = cellSize_ik(t) and recomputes VolCell_m = Sum_k [N_mk * cellSize_mk].
+     (Note on Macrophages M_i: If tracked as an integer state inside N_i, split via the same Multinomial draw; if tracked continuously outside N_i, split via M_m = w_m(M / V_geom) * M_i.)
+   - Continuous Volumes (Exact Volume Conservation):
+     ECMamount_m = w_m(ECMamount / V_geom) * ECMamount_i   (inheriting ECMhydratedSpecificVolume_m = ECMhydratedSpecificVolume_i)
+     VolFluid_m  = w_m(VolFluid / V_geom)  * VolFluid_i
+     VolDead_m   = w_m(VolDead / V_geom)   * VolDead_i
+     VolOther_m  = w_m(VolOther / V_geom)  * VolOther_i
+     Recompute VolECM_m and V_phys_m for each child (exact sum: Sum_m V_phys_m = V_phys_i).
+   - PK Substance Amounts A_q (Exact Mass Conservation):
+     - If grid i is in Nc AND q is blood-supplied (Category 1 or 2): C_q(t,m) = C_q(t,c), so A_q(t,m) = C_q(t,c) * AV_q(m) (Sum_m A_q(t,m) = A_q(t,i) identically).
+     - Otherwise (any Np grid, OR any Category 3 tumor-produced substance such as MMP/acid/lysis): reconstruct C_q_m via the slope-limited gradient on C_q and set A_q(t,m) = C_q_m * AV_q(m). (Under AV_q(m) = AV_q(i) / 8, Sum_m A_q(t,m) = A_q(t,i) holds identically; if using the optional dynamic AV_q extension where AV_q(m) varies across children, normalize via A_q(t,m) = A_q(t,i) * [C_q_m * AV_q(m)] / [Sum_{m'} C_q_m' * AV_q(m')] to keep mass conservation exact.)
+   - Bookkeeping & Rates:
+     Mark parent i inactive, activate children m = 1..8, update neighbor lists Nbr, shared face areas Area, distances d, PK transfer rates k_q (Part 1), uptake rates keq'(m), and production rates Prod_q(m) from the new child populations.
+
+
+4) Adaptive Grid Merging (8-to-1 Octree Coarsening):
+
+To keep all boxes strictly cuboidal without irregular shapes, merging acts on complete 8-sibling octree groups m = 1, 2, ..., 8 sharing one parent box P (with V_geom_P = Sum_{m=1..8} V_geom_m).
+
+a) Merge Trigger Conditions (ALL Must Hold Simultaneously):
+   - Complete Leaf Group & Size Ceiling: All 8 siblings m = 1..8 are active leaf boxes AND V_geom_P <= V_max_box.
+   - Perfusion Boundary Lock (Nc / Np Isolation): All 8 siblings MUST share the same PK classification (all 8 in Nc, OR all 8 in Np). Never merge an Nc box with an Np box.
+   - Homogeneity with Hysteresis: Every neighboring pair (m, m') within the 8 siblings satisfies:
+     D_mm'(t) < D_merge
+     where D_merge < E_split (e.g., D_merge = 0.5 * E_split) to prevent oscillatory split-merge chattering.
+   - 2:1 Balance Check (if enabled): Merging must not leave P more than one refinement level coarser than any active face neighbor.
+
+b) Conservative State Transfer on Merge (m = 1..8 -> P):
+   - Geometry, Classification & Intensive Parameters:
+     Omega_P = Union_{m=1..8} Omega_m,   V_geom_P = Sum_{m=1..8} V_geom_m,   VolFluid_min_P = Sum_{m=1..8} VolFluid_min_m.
+     Grid P inherits the common Nc/Np classification, and averages the intensive local parameters (L_vasc, L_lymph, s_M, k_auto, D_eff_q, kappa, phi_max) across the 8 equal siblings.
+   - Cell Populations & Volume-Conserving Cell Sizes:
+     For every state k:
+     N_Pk(t) = Sum_{m=1..8} N_mk(t)    (exact integer conservation)
+     To conserve VolCell_P = Sum_m VolCell_m exactly even if cellSize_mk differs slightly across siblings:
+     If N_Pk(t) > 0:  cellSize_Pk(t) = [ Sum_{m=1..8} (N_mk(t) * cellSize_mk(t)) ] / N_Pk(t)
+     If N_Pk(t) = 0:  cellSize_Pk(t) = (1 / 8) * Sum_{m=1..8} cellSize_mk(t)
+     Then VolCell_P(t) = Sum_k [N_Pk(t) * cellSize_Pk(t)] = Sum_{m=1..8} VolCell_m(t) identically.
+     (Macrophages M_P = Sum_{m=1..8} M_m if tracked continuously outside N_P.)
+   - Continuous Volumes (Exact Conservation):
+     ECMamount_P = Sum_{m=1..8} ECMamount_m
+     VolECM_P    = Sum_{m=1..8} VolECM_m   (with effective ECMhydratedSpecificVolume_P = VolECM_P / ECMamount_P when ECMamount_P > 0)
+     VolFluid_P  = Sum_{m=1..8} VolFluid_m (automatically >= VolFluid_min_P)
+     VolDead_P   = Sum_{m=1..8} VolDead_m
+     VolOther_P  = Sum_{m=1..8} VolOther_m
+     V_phys_P    = VolCell_P + VolECM_P + VolFluid_P + VolDead_P + VolOther_P = Sum_{m=1..8} V_phys_m
+   - PK Apparent Volume & Substance Mass Conservation (AV_q-Weighted Merge):
+     For every substance q:
+     AV_q(P)  = Sum_{m=1..8} AV_q(m)       (effective K_part_q(P) = AV_q(P) / V_geom_P)
+     A_q(t,P) = Sum_{m=1..8} A_q(t,m)      (exact substance mass conservation)
+     C_q(t,P) = A_q(t,P) / AV_q(P) = [ Sum_{m=1..8} (C_q(t,m) * AV_q(m)) ] / [ Sum_{m=1..8} AV_q(m) ]
+     (If P is in Nc and q is blood-supplied, every sibling already satisfies C_q(t,m) = C_q(t,c), so C_q(t,P) = C_q(t,c) and central totals A_q(t,c), AV_q(c) stay unchanged.)
+   - Bookkeeping & Rates:
+     Mark all 8 siblings m = 1..8 inactive, activate parent P, update neighbor lists Nbr, face areas Area, distances d, PK transfer rates k_q (Part 1), uptake rates keq'(P), and production rates Prod_q(P) from N_P.
 
 
 
