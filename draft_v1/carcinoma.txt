@@ -861,91 +861,94 @@ Here, the different components are defined as mutually exclusive physical volume
 
 The Markov model will operate independently on the cell populations within each grid, using the local environmental conditions and treatment concentrations of that grid.
 
-This part is already documented in previous section so not going over that again.
+This part about markov model is already documented in previous section so not going over that again.
 
-Cells will be allowed to migrate between neighbouring grids. This will represent the movement of cells through the tumour's spatial structure.
+Mechanical Crowding, Solid Pressure, and Updated Cell Migration/Advection:
 
-Let F_ijk(t) represent the number of cells of state k migrating from grid i to grid j during a time interval.
+1) Local Solid Packing Fraction and Contact Inhibition (Reproduction Update):
+   All non-fluid components occupy physical space that limits how tightly cells can pack inside fixed box i. Define the local solid volume fraction:
+   
+   phi_solid_i(t) = (VolCell_i(t) + VolECM_i(t) + VolDead_i(t) + VolOther_i(t)) / V_geom_i
+                  = (V_phys_i(t) - VolFluid_i(t)) / V_geom_i
+   
+   Let phi_max_i be the maximum physical solid packing fraction allowed in grid i (bounded above by 1 - VolFluid_min_i / V_geom_i so minimum interstitial fluid space is always preserved; typically around 0.80-0.85).
+   
+   Define the mechanical contact-inhibition (crowding) factor:
+   phi_crowd_i(t) = max(0, 1 - (phi_solid_i(t) / phi_max_i)^m)
+   
+   Where:
+   - m > 0 controls how sharply cell division shuts down near full packing (m = 1 is linear logistic crowding; m > 1 lets cells divide freely until the grid approaches phi_max_i).
+   
+   Update to Stage 1 Reproduction Hazard (PD Layer):
+   Multiply the chemical/substance-driven Stage 1 reproduction hazard li_reproduce(t,ti) by the mechanical crowding factor:
+   
+   li_reproduce_eff(t,ti) = li_reproduce(t,ti) * phi_crowd_i(t)
+   
+   Under our quasi-static assumption over a single discrete step [t, t+dt], phi_crowd_i(t) is evaluated using volume values at the start of the step t and held constant during the Stage 1 survival integral.
+   (Note: This only throttles reproduction; death, mutation, damage_change, and senesce hazards remain unaffected by physical crowding unless explicitly modeled later.)
+   
+   Important: Replace li_reproduce(t,ti) with li_reproduce_eff(t,ti) inside BOTH the P(reproduce | si) integral AND the total hazard Li(t,ti) used in Si(t1,t). This guarantees all Stage 1 probabilities (including P(no event | si) = Si(t1,t2)) strictly sum to 1.
 
-The updated population of state k in grid i, after accounting for migration, will be:
-
-N_ik_new(t) = N_ik_local(t) - sum over j of F_ijk(t) + sum over j of F_jik(t)
-
-where N_ik_local(t) is the population after the local Markov transitions but before migration.
-
-The migration process will be stochastic. 
-
-Let F_ik(t) = Represent the number of cells of state k that migrate out of grid i to any of it's neighbouring grids at time t. Then we have:
-
-F_ik ~ Binomial(N_ik_local(t), p_ik(t))
-
-where p_ik(t) is the probability of a cell of state k migrating out of grid i to any of its neighbouring grids during the time interval.
-
-The migration probability can depend on factors such as:
-
-- Surface area.
-- Local tissue properties.
-- Cell type and its motility.
-- Properties of the neighbouring grids
-- Other relevent feature
-
-Note:p_ik(t) and p_ik'(t) may be diffrent because diffrent type of cells may have diffrent strength at which they are attached to the tissue and diffrent mobility i.e diffrent level of migration
-
-(F_ijk(t) : j is a neighbour of i) ~ Multinomial(F_ik(t), (p_ijk(t) : j is a neighbour of i))
-
-where p_ijk(t) is the probability that a cell of state k migrating out of grid i will move specifically to neighbouring grid j.
-
-p_ijk(t) can depend on factors such as:
-- Shared boundary area between grids i and j.
-- Volume of grid j.
-- Cell type and its motility of grid j
-- Local tissue properties of grid j
-- Other relevant features
+2) Local Solid Mechanical Pressure P_solid_i(t):
+   Once solid packing exceeds a stress-free threshold phi_0 (0 <= phi_0 < phi_max_i), compressed cells and matrix generate positive mechanical solid pressure:
+   
+   P_solid_i(t) = K_solid * max(0, phi_solid_i(t) - phi_0)^gamma_p
+   
+   Where:
+   - K_solid > 0 is effective solid tissue stiffness.
+   - phi_0 is the stress-free packing threshold (setting phi_0 slightly below normal healthy tissue packing gives surrounding healthy tissue a small baseline resting pressure, so when a tumor shrinks and clears debris, healthy tissue naturally relaxes inward).
+   - gamma_p >= 1 controls how steeply solid pressure rises as packing approaches or exceeds phi_max_i.
 
 
+3) Updated Stochastic Inter-Grid Cell Transport (Active Crawling + Mechanical Pushing):
+   Cells move between neighboring grids i and j in Nbr_i(t) through two parallel physical mechanisms: active motility (crawling) and bulk mechanical advection (pushing from high-pressure grids into lower-pressure neighbors).
+   
+   Note: Because our Eulerian boxes are fixed, Area_ij and d_ij are constant between split/merge events (drop "(t)" from d_ij).
+   
+   Let F_ijk(t) represent the number of cells of state k moving from grid i to neighbor j during [t, t+dt].
+   After local Markov transitions yield N_ik_local(t), the post-migration population is:
+   
+   N_ik_new(t) = N_ik_local(t) - Sum over j in Nbr_i(t) of F_ijk(t) + Sum over j in Nbr_i(t) of F_jik(t)
+   
+   F_ik(t) ~ Binomial(N_ik_local(t), p_ik(t))
+   (F_ijk(t) : j in Nbr_i(t)) ~ Multinomial(F_ik(t), (p_ijk(t) : j in Nbr_i(t)))
+   
+   We upgrade the inter-grid transfer rate r_ijk(t) (units: 1/time) to the sum of active crawling plus pressure-driven pushing:
+   
+   r_ijk(t) = r_motility_ijk(t) + r_advect_ijk(t)
 
-To calculate p_ik(t) and p_ijk(t), we will first define a migration rate between neighbouring grids.
+   a) Active Motility / Crawling Rate:
+      r_motility_ijk(t) = (D_k * Area_ij / (V_geom_i * d_ij)) * S_ijk(t)
+      
+      Where:
+      - D_k >= 0 is the effective active motility coefficient of cell state k (0 for immobile/dead components; higher for invasive clones and immune cells).
+      - S_ijk(t) >= 0 is a dimensionless suitability/resistance factor between grid i and neighbor j. A concrete minimal form is:
+        S_ijk(t) = f_space(phi_solid_j(t)) * exp(-c_ecm_k * phi_ecm_ij(t)) * exp(Sum over q of [ chi_kq * (h_q(t,j) - h_q(t,i)) ])
+        Where:
+        - f_space(phi_solid_j) = max(0, 1 - (phi_solid_j / phi_max_j)^m_mig) slows crawling into already-packed neighbors.
+        - phi_ecm_ij = 0.5 * (VolECM_i / V_geom_i + VolECM_j / V_geom_j) is average ECM density across the shared face, with c_ecm_k >= 0 capturing physical matrix hindrance (so MMP degrading ECM directly lowers phi_ecm_ij and accelerates tumor invasion).
+        - chi_kq is chemotactic sensitivity to substance q (positive = cells crawl toward higher nutrient/oxygen/chemokine; negative = cells flee toxic/acidic regions; 0 = undirected motility).
+   
+   b) Mechanical Pressure-Driven Advection (Pushing / Darcy Bulk Flow):
+      r_advect_ijk(t) = (mu_k * Area_ij / (V_geom_i * d_ij)) * max(0, P_solid_i(t) - P_solid_j(t))
+      
+      Where:
+      - mu_k >= 0 is the mechanical mobility of cell state k (how easily bulk pressure pushes cells of state k through tissue/ECM; can optionally scale with exp(-c_ecm_adv * phi_ecm_ij) so stiff collagen resists pushing).
+      - max(0, P_solid_i(t) - P_solid_j(t)) ensures mechanical pushing is strictly one-way from higher solid pressure to lower solid pressure.
+   
+   c) Computing p_ik(t) and p_ijk(t):
+      As before, using the continuous-time competing-risks survival integral over [t, t+dt]:
+      R_ik(u) = Sum over j in Nbr_i(t) of r_ijk(u)
+      tau_ik(t) = Integrate from t to t+dt of R_ik(u) du
+      p_ik(t) = 1 - exp(-tau_ik(t))
+      p_ijk(t) = [ Integrate from t to t+dt of r_ijk(u) * exp(-Integrate from t to u of R_ik(v) dv) du ] / p_ik(t)
+      
+      (Quasi-static simplification: If r_ijk(t) is held constant at its value at the start of the transport step over small dt, these integrals evaluate directly in closed form:
+      tau_ik(t) = R_ik(t) * dt,   p_ik(t) = 1 - exp(-R_ik(t) * dt),   and   p_ijk(t) = r_ijk(t) / R_ik(t).)
+      
+      Note (Operator Splitting): Running local Markov transitions before spatial migration assumes dt is small enough that a single cell rarely changes state and crosses a grid face in the same step. After migration updates N_ik_new(t), VolCell_i is recomputed using the updated cell counts.
 
-Let r_ijk(t) represent the migration rate of cells of state k from grid i to grid j at time t. We define:
 
-r_ijk(t) = (D_k * Area_ij / (V_geom_i * d_ij(t))) * S_ijk(t)
-
-where:
-
-- D_k = effective migration coefficient of cells of state k.
-- Area_ij = shared boundary area between grids i and j.
-- V_geom_i = volume of grid i.
-- d_ij(t) = distance between the centres of grids i and j.
-- S_ijk(t) = a dimensionless factor representing the influence of local tissue properties and the suitability of grid j for cells of state k.
-
-The migration coefficient D_k will differ between cell types depending on their motility and attachment to the surrounding tissue.
-
-S_ijk may depend on factors such as:
-
-- Local tissue properties and resistance to cell movement.
-- Availability of space in the destination grid.
-- Extracellular matrix properties.
-- Local environmental conditions and chemical gradients.
-- Other relevant features.
-
-tau_ijk(t) = Integrate from t-dt to t of r_ijk(u) wrt u where dt is the time step. It should be small enough that per cell more than one migration event is unlikely
-
-tau_ik(t) = Sum over j of tau_ijk(t)
-
-where j represents all neighbouring grids of grid i.
-
-Assuming migration follows a continuous-time stochastic process, the probability of a cell of state k migrating out of grid i during a time interval dt will be:
-
-p_ik(t) = 1 - exp(-tau_ik(t)) 
-
-After determining the number of cells migrating out, we calculate the probability of their migration towards each neighbouring grid.
-
-The probability that a migrating cell of state k from grid i enters grid j will be:
-
-p_ijk(t) =  (integrate from t-dt to t of r_ijk(u)S(u) wrt u)/p_ik(t)
-
-where S(u) = exp(-integrate from t-dt to u of R_ik(v) dv) is the survival function representing the probability that a cell has not yet migrated out of grid i by time u.
-where R_ik(v) = Sum over j of r_ijk(v) is the total migration rate out of grid i for cells of state k at time v.
 
 
 
