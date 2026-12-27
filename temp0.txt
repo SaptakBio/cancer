@@ -1,0 +1,23 @@
+
+
+--------------------------------------------------------------------------------
+UPDATED BUILD ORDER (STARTING FROM WHERE DRAFT v5 IS RIGHT NOW)
+--------------------------------------------------------------------------------
+DONE in Draft v5:
+  [x] Fixed 3D Eulerian Octree Grid + Adaptive Split/Merge + Geometry-Consistent PK
+  [x] Multiphase Volume Budget + Cell Swelling + MMP ECM + Baxter-Jain Fluid + Crowding
+  [x] Death-Mode Branching + Macrophages M_i(t) + Saturable Phagocytosis
+  [x] Category 3 Endogenous Substance Template
+
+REMAINING MODELING STEPS (IN RECOMMENDED ORDER):
+2) Drop Acid & Lysis into Category 3 (Q4) + Active Metabolite Cascade into Category 1 (Q3)
+   -> tiny additions using ODEs you ALREADY wrote.
+3) Add Systemic Chemo Toxicity (Q2: Friberg W(t) + Chronic Organ Damage D_org)
+   -> links directly to M_i(t) influx and central clearance ke_q(t).
+4) Add Two-Scale Adaptive T-Cell Layer (Q1: Ec, E_iA, E_iX)
+   -> plugs straight onto lysis, acid, M_i, W(t), and chemo immunosuppression.
+5) Quick Cellular State Cleanup (2-axis damage vector replacing drug history, mutations
+   vs. epigenetic plasticity, sparse S_tuple rule, explicit healthy-margin cell rules).
+6) Closed-Loop Digital Twin Layer (Goal 5 Observation Model P(Y_t | X_t) + Bayesian
+   updating + Goals 1 & 2 Risk-Sensitive MPC optimization).
+7) Final Draft Cleanup -> Parameter Estimation / Wet-Lab Protocols -> Maths Proofs.
