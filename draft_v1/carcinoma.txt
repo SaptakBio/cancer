@@ -320,18 +320,20 @@ T(si,sj) = P(event e1 | si) * P(mutation e2 | si, e1) * P(sj | si, e1, e2)  wher
 
 And that should solve all my issue
 
-Update (Adding Cell-Cycle State to the Markov Chain):
+Update (Adding Cell-Cycle State and Maturity to the Markov Chain):
 
-Many chemo drugs act specifically on dividing or DNA-replicating cells (e.g., S-phase antimetabolites, M-phase taxanes), while quiescent (G0) cells are temporarily drug-tolerant. To capture this without losing the Markov property, extend the cell state from k_M to k_(M, phi), where:
-- M = genetic mutation / clone label.
+Many chemo drugs act specifically on dividing or DNA-replicating cells (e.g., S-phase antimetabolites, M-phase taxanes), while quiescent (G0) and immature stem-like cells (cancer stem cells) are often more drug-tolerant and self-renewing than mature differentiated cells. To capture both without losing the Markov property, extend the cell state from k_M to k_(phi, M, mat), where:
 - phi in {G0, G1, S, G2M, sen} = discrete cell-cycle phase (G0 = reversible quiescent, G1 = growth/checkpoint, S = DNA synthesis, G2M = pre-mitosis/mitosis, sen = irreversible senescent; replaces the separate s-prefix).
+- M = genetic mutation / clone label.
+- mat in {0, 1, ..., n_mat} = discrete cellular maturity / differentiation state (e.g., 0 = immature / stem-like, intermediate = progenitor, n_mat = fully mature / differentiated).
 
 Stage 1 Macro-Events Update:
-Add `cycle_change` to Stage 1:
-e1 in {death, reproduce, no_change, damage_change, cycle_change, senesce, mutation}
-- `cycle_change` moves the cell along valid cycle transitions (G0 <-> G1, G1 -> S -> G2M, with Stage 2 picking the next valid phase if multiple branches exist, e.g., G1 -> G0 vs. G1 -> S).
-- `reproduce` is ONLY allowed from phi = G2M (hazard = 0 for all other phases). Upon division, daughter cells reset to phi = G1 (or G0 under severe stress).
-- Cell-cycle-specific drugs simply have nonzero hazard sensitivities (B, A) on their target phases (e.g., S or G2M) and ~0 on G0/sen.
+Add `cycle_change` and `mat_change` to Stage 1:
+e1 in {death, reproduce, no_change, damage_change, cycle_change, mat_change, senesce, mutation}
+- `cycle_change` moves the cell along valid cycle transitions (G0 <-> G1, G1 -> S -> G2M, with Stage 2 picking the next valid phase when multiple branches exist, e.g., G1 -> G0 vs. G1 -> S).
+- `mat_change` changes cellular maturity without division (normal maturation mat -> mat + 1, plus optional reversible cancer plasticity / dedifferentiation mat -> mat - 1 under drug or hypoxic stress; Stage 2 picks the direction if both are valid). This cleanly separates reversible phenotypic plasticity (`mat_change`) from permanent genetic `mutation`.
+- `reproduce` is ONLY allowed from phi = G2M (hazard = 0 for all other phases, and 0 or strongly reduced for terminally mature states mat = n_mat). Upon division, daughter cells reset to phi = G1 (or G0 under severe stress), and Stage 2 draws the daughter `(M, mat)` tuple -- capturing symmetric self-renewal (mat, mat), asymmetric division (mat, mat + 1), and symmetric differentiation (mat + 1, mat + 1).
+- Drug and immune sensitivities (B, A) depend on the full triple (phi, M, mat), so cell-cycle-specific drugs target S/G2M while stem-like states (mat = 0) can carry higher resistance or distinct antigenicity.
 - Mechanical crowding phi_crowd_i(t) (Section 2) throttles both G1 -> S / G0 -> G1 entry and G2M -> reproduce, naturally pushing overcrowded cells into reversible G0 quiescence.
 
 Important point:-
@@ -343,21 +345,21 @@ But if a cell has damage to the DNA, it may die quickly or become senescent but 
 
 Update (2-Axis Damage Vector Replacing Scalar Damage and Drug History):
 
-Instead of lumping all damage into a single scalar k plus a non-Markovian short treatment history, split damage into a compact 2-axis vector k = (k_DNA, k_phys), so a single live cell state is (k_DNA, k_phys)_(M, phi):
+Instead of lumping all damage into a single scalar k plus a non-Markovian short treatment history, split damage into a compact 2-axis vector k = (k_DNA, k_phys), so a single live cell state is (k_DNA, k_phys)_(phi, M, mat):
 - k_DNA in {0, 1, ..., n_DNA} = genomic / DNA damage level (repaired slowly; causes G1/G2 cycle arrest, senescence, elevated mutation/mitotic-catastrophe risk during S or G2M, and delayed apoptosis).
 - k_phys in {0, 1, ..., n_phys} = non-DNA physical, structural, and metabolic damage (cell membrane, cytoskeleton, mitochondria, ER/oxidative stress; causes rapid necrosis/apoptosis at high levels, but recovers faster once the stressor clears).
 
 Why this stays tractable and strictly Markovian:
 - Keeping n_DNA and n_phys small (e.g., 2 to 3 levels each) captures combination-therapy interactions cleanly without needing treatment history memory (e.g., a DNA-damaging drug builds k_DNA while a membrane/microtubule agent builds k_phys, and both linger naturally at their own repair rates after washout).
 - Under small timestep dt, Stage 2 of `damage_change` shifts at most one axis by +1 or -1 (damage vs. repair), keeping the Stage 2 transition table small.
-- Sparsity rule for S_tuple (preventing state-space blow-up): During `reproduce` from (k_DNA, k_phys)_(M, G2M), daughters start in G1 and at most one mutational jump is allowed per division (rare simultaneous double-mutations set to probability 0).
+- Sparsity rule for S_tuple (preventing state-space blow-up): During reproduce from (k_DNA, k_phys)_(G2M, M, mat), daughters start in G1, at most one mutational jump is allowed per division, and each daughter's maturity changes by at most +1 (mat or mat + 1).
 
 Note (Healthy / Non-Cancer Cells in the Markov Chain):
 
 Resident non-cancer tissue cells inside both tumor boxes and surrounding healthy-margin boxes (e.g., normal parenchymal cells, stromal fibroblasts, endothelial cells) are modeled using the exact same Markov framework, 3-stage PD hazard integrals, Multinomial count update, cellSize_ik swelling, and stochastic migration/advection as cancer cells.
 
-Define S_healthy as a disjoint subset of S_single with states (k_DNA, k_phys)_(type, phi), where `type` identifies the normal cell lineage, subject to four biological restrictions:
-1) No malignant mutation: P(mutation | si) = 0 for all si in S_healthy (and daughters inherit the parent's `type` during `reproduce`).
+Define S_healthy as a disjoint subset of S_single with states (k_DNA, k_phys)_(type, phi, mat), where `type` identifies the normal cell lineage, subject to four biological restrictions:
+1) No malignant mutation: P(mutation | si) = 0 for all si in S_healthy (and daughters inherit the parent's `type` during `reproduce`) and no dedifferentiation (mat -> mat - 1 has hazard 0 for healthy cells; only normal maturation mat -> mat + 1 and healthy stem/progenitor division are allowed).
 2) Strict homeostatic quiescence: Healthy cells have tight contact inhibition phi_crowd_i(t) so they remain predominantly in G0 under normal packing, entering G1 -> S -> G2M only to repair/refill space when neighboring tissue is damaged or cleared.
 3) Immune self-tolerance: Set endogenous antigenicity alpha_M = 0 so endogenous T-cells (Section 5a-c) do not attack healthy cells. (For CAR-T in Section 5d, alpha_CAR_type >= 0 may remain small and nonzero if the CAR target is weakly expressed on surrounding healthy tissue, automatically capturing local on-target/off-tumor margin injury.)
 4) Explicit exemption of continuous immune pools: Macrophages M_i(t), endogenous T-cells (E_iA, E_iX), and CAR-T cells (E_CAR_iA, E_CAR_iX) are governed by their continuous ODEs in Sections 2.4 and 5 and are EXCLUDED from S_healthy so they are never double-counted or double-killed.
@@ -1956,6 +1958,80 @@ b) Case B -- In-Situ Local Ablation (Cryoablation, RFA, Microwave, HIFU):
      Feed delta_D_ik_ablate straight into Section 2.4's VolDead_inflow_i and deathWaterReleaseRate_i (with ablation-necrosis fraction gamma_k), into Section 4c's Category 3 Prod_lysis(t,i), and into Section 5a's global antigen signal Ag(t). This automatically captures post-ablation necrotic swelling, macrophage clearance, and systemic T-cell priming from ruptured tumor cells.
    - Vascular Collapse & Denatured Scaffold:
      Boxes in the lethal ablation core (f_int_i approx 1) suffer microvascular thrombosis/collapse: reclassify them from Nc to Np (updating AV_q(c) and A_q(t,c)), reduce L_vasc_i and k_inf_i toward 0, and leave ECMamount_i in place as denatured scaffold until cleared/remodeled.
+
+c) Case C -- Fractionated Radiotherapy (Ionizing DNA-Damage Impulse):
+   Unlike surgery (physical removal) or ablation (instant in-place necrosis regardless of cell state), radiotherapy is delivered as a sequence of discrete fractions at times t_rad with a 3D spatial dose map d_i >= 0 (in Gy) across active tumor and healthy-margin boxes i. Rather than wiping out all cells immediately, radiation primarily creates oxygen- and cell-cycle-dependent DNA damage (jumping cells upward along k_DNA), while delayed death (mitotic catastrophe/apoptosis), cycle arrest, senescence, repair, and reoxygenation play out through the existing Markov and PK layers between fractions.
+
+1) Oxygen Enhancement Ratio (OER) and State-Specific Effective Dose:
+   Using local oxygen Hill response h_O2(t_rad, i) in [0, 1] at the moment of irradiation:
+
+   OER_factor_i(t_rad) = (1 + (OER_max - 1) * h_O2(t_rad, i)) / OER_max
+
+   Where OER_max > 1 (typically 2.5 to 3.0) is the maximum oxygen enhancement ratio.
+   - Well-oxygenated normoxic grid (h_O2 -> 1): OER_factor_i -> 1 (full radiosensitivity).
+   - Severe hypoxic Np core (h_O2 -> 0): OER_factor_i -> 1 / OER_max (2.5-3x more radioresistant).
+
+   For any live integer cell state k = (k_DNA, k_phys)_(phi, M, mat) in S_cancer (or (k_DNA, k_phys)_(type, phi, mat) in S_healthy), define the effective biological dose in box i:
+
+   d_eff_ik = d_i * OER_factor_i(t_rad) * s_rad_k
+
+   Where s_rad_k > 0 is the intrinsic radiosensitivity multiplier of (phi, M, mat) (or healthy (type, phi, mat)):
+   - Highest in phi = G2M (mitotic vulnerability), intermediate in G1/G0, lowest in S phase (homologous recombination protection).
+   - Lower for radioresistant mutations M or stem-like states (mat = 0).
+
+2) Step 1 at t_rad -- Prompt / Irreparable Lethal Hit (Linear-Quadratic Term):
+   Compute the prompt lethal kill probability via the Linear-Quadratic (LQ) model:
+
+   p_lethal_ik = 1 - exp(-(alpha_rad_k * d_eff_ik + beta_rad_k * d_eff_ik^2))
+
+   Sample immediate radiation deaths and surviving cells:
+   delta_D_ik_rad ~ Binomial(N_ik(t_rad-), p_lethal_ik)
+   N_ik_surv      = N_ik(t_rad-) - delta_D_ik_rad
+
+   Where alpha_rad_k >= 0 and beta_rad_k >= 0 are the linear (single-track) and quadratic (two-track) prompt lethal sensitivity parameters for state k.
+   (Calibration note: alpha_rad_k and beta_rad_k govern ONLY prompt/irreparable death at t_rad; delayed clonogenic death via mitotic catastrophe and apoptosis is resolved by the Markov chain after the k_DNA jump below, so both sets of parameters are calibrated jointly without double-counting total cell kill.)
+
+3) Step 2 at t_rad -- Sub-Lethal k_DNA Damage Jump for Survivors:
+   Surviving cells N_ik_surv receive stochastic upward jumps along k_DNA (keeping k_phys, phi, M, mat unchanged, capped at n_DNA). Define the expected DNA-damage jump intensity:
+
+   mu_dna_ik = lambda_dna1_k * d_eff_ik + lambda_dna2_k * d_eff_ik^2
+
+   Where lambda_dna1_k >= 0 and lambda_dna2_k >= 0 scale single-track and two-track sub-lethal DNA breaks (set lambda_dna2_k = 0 for a simpler linear jump rate).
+   Let r_max = n_DNA - k_DNA be the maximum remaining headroom on k_DNA:
+   - If r_max = 0 (already at n_DNA): all N_ik_surv remain at k_DNA = n_DNA.
+   - If r_max > 0: define normalized truncated-Poisson jump probabilities for jump size r = 0, 1, ..., r_max:
+     p_jump_ik(r)     = exp(-mu_dna_ik) * (mu_dna_ik^r / r!)            for r = 0, 1, ..., r_max - 1
+     p_jump_ik(r_max) = 1 - Sum over r=0..(r_max-1) of p_jump_ik(r)     (exact sum = 1)
+
+   Sample integer counts jumping by r levels:
+   (J_ik_0, J_ik_1, ..., J_ik_rmax) ~ Multinomial(N_ik_surv, (p_jump_ik(0), p_jump_ik(1), ..., p_jump_ik(r_max)))
+
+   Move each J_ik_r instantaneously into state k' = (k_DNA + r, k_phys)_(phi, M, mat) at t_rad+ (conserving total integer cell counts exactly; if cellSize differs across k_DNA states, update cellSize_ik' via the same count-weighted average used after migration so VolCell_i is strictly conserved).
+
+   Emergent Radiobiology Between Fractions (Handled Automatically by Existing Layers):
+   - Fractionation advantage: Healthy cells (S_healthy) repair k_DNA faster between fractions than cancer cells.
+   - Reoxygenation: Killing normoxic rim cells lowers local oxygen uptake ke_O2'(i), letting O2 diffuse deeper into Np so later fractions hit higher OER_factor_i.
+   - Chemoradiation synergy: DNA-repair inhibitors (e.g., cisplatin, PARP inhibitors) slow k_DNA repair in Stage 1/2, turning sub-lethal radiation jumps lethal.
+
+4) Local Continuous Immune Pools in the Beam Path:
+   Continuous immune populations I_i in {M_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX} inside irradiated box i suffer direct interphase radiation kill at t_rad:
+
+   I_i(t_rad+) = I_i(t_rad-) * exp(-(alpha_I * d_eff_iI + beta_I * d_eff_iI^2))
+
+   Where d_eff_iI = d_i * OER_factor_i(t_rad) (T-cells and CAR-T carry high alpha_I due to acute lymphocyte radiosensitivity; macrophages M_i are comparatively more radioresistant).
+
+5) Downstream Volume, Lysis, Immune Priming & Microvascular Hooks:
+   - Feed prompt deaths delta_D_ik_rad into Section 2.4 (VolDead_inflow_i and deathWaterReleaseRate_i with gamma_k(rad_death)), Section 4c (Prod_lysis with sigma_lysis(rad_death)), and Section 5a (Ag(t) with high immunogenic weight w_imm(rad_death) for radio-immunotherapy / abscopal priming).
+   - Microvasculature: Unlike Case B (ablation), standard fractionated doses (~1.8-2.5 Gy) do NOT cause immediate Nc -> Np vascular collapse, keeping vessels open for reoxygenation and T-cell/CAR-T infiltration. (For ultra-high single-fraction SBRT > 8-10 Gy, an optional vascular-injury reduction in L_vasc_i and k_inf_i may be applied.)
+
+6) Organ-at-Risk (OAR) Radiation Toxicity Impulse (Sections 3a and 3b):
+   - Slow/non-dividing organs org in {heart, kidney, liver, nerves, lung, gut, neuro} (Section 3b) receiving equivalent organ beam dose d_org >= 0 at t_rad take a direct LQ damage impulse:
+     D_org(t_rad+) = D_org(t_rad-) + kappa_rad_org * (alpha_org * d_org + beta_org * d_org^2)
+     (Existing repair -k_rep_org * D_org in Section 3b automatically governs inter-fraction recovery and enforces D_org(t) <= D_org_max.)
+   - Fast-renewing Friberg tissues u in {neutrophils, platelets, RBCs, GI_mucosa, oral_mucosa} (Section 3a) intersected by the beam with dose d_u >= 0 suffer stem-cell depletion:
+     P_u(t_rad+) = P_u(t_rad-) * exp(-(alpha_u * d_u + beta_u * d_u^2))
+
+   Control variables (Goals 1 & 2): 3D voxel dose map d_i, number of fractions, inter-fraction spacing, and sequencing relative to chemo/immunotherapy.
 
 Control Variables (Goals 1 & 2):
 Intervention time t_int, target region R_int (margin width), and modality (surgery vs. cryoablation) enter schedule optimization alongside systemic/intratumoral chemo and immunotherapy (e.g., neoadjuvant chemo before surgery, or cryoablation timed to prime systemic T-cells before checkpoint blockade).
