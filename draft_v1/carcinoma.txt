@@ -320,6 +320,20 @@ T(si,sj) = P(event e1 | si) * P(mutation e2 | si, e1) * P(sj | si, e1, e2)  wher
 
 And that should solve all my issue
 
+Update (Adding Cell-Cycle State to the Markov Chain):
+
+Many chemo drugs act specifically on dividing or DNA-replicating cells (e.g., S-phase antimetabolites, M-phase taxanes), while quiescent (G0) cells are temporarily drug-tolerant. To capture this without losing the Markov property, extend the cell state from k_M to k_(M, phi), where:
+- M = genetic mutation / clone label.
+- phi in {G0, G1, S, G2M, sen} = discrete cell-cycle phase (G0 = reversible quiescent, G1 = growth/checkpoint, S = DNA synthesis, G2M = pre-mitosis/mitosis, sen = irreversible senescent; replaces the separate s-prefix).
+
+Stage 1 Macro-Events Update:
+Add `cycle_change` to Stage 1:
+e1 in {death, reproduce, no_change, damage_change, cycle_change, senesce, mutation}
+- `cycle_change` moves the cell along valid cycle transitions (G0 <-> G1, G1 -> S -> G2M, with Stage 2 picking the next valid phase if multiple branches exist, e.g., G1 -> G0 vs. G1 -> S).
+- `reproduce` is ONLY allowed from phi = G2M (hazard = 0 for all other phases). Upon division, daughter cells reset to phi = G1 (or G0 under severe stress).
+- Cell-cycle-specific drugs simply have nonzero hazard sensitivities (B, A) on their target phases (e.g., S or G2M) and ~0 on G0/sen.
+- Mechanical crowding phi_crowd_i(t) (Section 2) throttles both G1 -> S / G0 -> G1 entry and G2M -> reproduce, naturally pushing overcrowded cells into reversible G0 quiescence.
+
 Important point:-
 Currently we are lumping diffrent types of damage into a single damage state. But in reality, there are different types of damage and each has diffrent effect on reproduction, death etc
 Consider the following example:-
@@ -327,11 +341,26 @@ Let's say there are 2 types of treatment A and B. A causes damage to the cell me
 Now if a cell has damage to the membrane the's it's probability to die immediately increases to almost 1. 
 But if a cell has damage to the DNA, it may die quickly or become senescent but it is not immediately fatal
 
-One way to fix it is to have a vector of damage states instead of a single damage state. But modeling it with markov will be really complex
-An easier way is to have a single damage state like usual. Since the transition probabilites depend on the type of treatment, the transition probabilites will already handle the change in death,reproduction and other probabilities without explicitly modeling the type
-But this has another issue. That is, even after the treatment is stopped, and the drug is washed off, some of the effects may linger. So the transition probabilites should also depend on a short history of the treatment
+Update (2-Axis Damage Vector Replacing Scalar Damage and Drug History):
 
-TODO:When cell die, they release harmful chemicals that can affect the probabilities. Consider it in future 
+Instead of lumping all damage into a single scalar k plus a non-Markovian short treatment history, split damage into a compact 2-axis vector k = (k_DNA, k_phys), so a single live cell state is (k_DNA, k_phys)_(M, phi):
+- k_DNA in {0, 1, ..., n_DNA} = genomic / DNA damage level (repaired slowly; causes G1/G2 cycle arrest, senescence, elevated mutation/mitotic-catastrophe risk during S or G2M, and delayed apoptosis).
+- k_phys in {0, 1, ..., n_phys} = non-DNA physical, structural, and metabolic damage (cell membrane, cytoskeleton, mitochondria, ER/oxidative stress; causes rapid necrosis/apoptosis at high levels, but recovers faster once the stressor clears).
+
+Why this stays tractable and strictly Markovian:
+- Keeping n_DNA and n_phys small (e.g., 2 to 3 levels each) captures combination-therapy interactions cleanly without needing treatment history memory (e.g., a DNA-damaging drug builds k_DNA while a membrane/microtubule agent builds k_phys, and both linger naturally at their own repair rates after washout).
+- Under small timestep dt, Stage 2 of `damage_change` shifts at most one axis by +1 or -1 (damage vs. repair), keeping the Stage 2 transition table small.
+- Sparsity rule for S_tuple (preventing state-space blow-up): During `reproduce` from (k_DNA, k_phys)_(M, G2M), daughters start in G1 and at most one mutational jump is allowed per division (rare simultaneous double-mutations set to probability 0).
+
+Note (Healthy / Non-Cancer Cells in the Markov Chain):
+
+Resident non-cancer tissue cells inside both tumor boxes and surrounding healthy-margin boxes (e.g., normal parenchymal cells, stromal fibroblasts, endothelial cells) are modeled using the exact same Markov framework, 3-stage PD hazard integrals, Multinomial count update, cellSize_ik swelling, and stochastic migration/advection as cancer cells.
+
+Define S_healthy as a disjoint subset of S_single with states (k_DNA, k_phys)_(type, phi), where `type` identifies the normal cell lineage, subject to four biological restrictions:
+1) No malignant mutation: P(mutation | si) = 0 for all si in S_healthy (and daughters inherit the parent's `type` during `reproduce`).
+2) Strict homeostatic quiescence: Healthy cells have tight contact inhibition phi_crowd_i(t) so they remain predominantly in G0 under normal packing, entering G1 -> S -> G2M only to repair/refill space when neighboring tissue is damaged or cleared.
+3) Immune self-tolerance: Set endogenous antigenicity alpha_M = 0 so endogenous T-cells (Section 5a-c) do not attack healthy cells. (For CAR-T in Section 5d, alpha_CAR_type >= 0 may remain small and nonzero if the CAR target is weakly expressed on surrounding healthy tissue, automatically capturing local on-target/off-tumor margin injury.)
+4) Explicit exemption of continuous immune pools: Macrophages M_i(t), endogenous T-cells (E_iA, E_iX), and CAR-T cells (E_CAR_iA, E_CAR_iX) are governed by their continuous ODEs in Sections 2.4 and 5 and are EXCLUDED from S_healthy so they are never double-counted or double-killed.
 
 For all of the above to work we need concentration and diffusion rates throughout the tumour mass. We take the following approach to get it:-
 
@@ -577,7 +606,14 @@ Previously, we set kej = 0 in dA(t,c)/dt for substances like oxygen and nutrient
 Without coupling Rj(t) dynamically to total body consumption, plasma oxygen/nutrients in c would artificially drain downward over time.
 
 Fix: Partition the substance vector into three groups:
-1) Dynamic substances (chemo drugs, metabolites, released toxins): Evolve in c using the central ODE dAj(t,c)/dt as before.
+1) Dynamic substances (chemo drugs and active/toxic systemic metabolites): 
+   Evolve in c using the central ODE dAq(t,c)/dt with organ-dependent clearance ke_q(t) (Section 3) and sparse parent-to-metabolite coupling (Section 4a).
+   Note (Non-Living Immunotherapy Agents & Rescue Drugs in Category 1):
+   Monoclonal antibodies (q = anti_PD1 / anti_PDL1, q = anti_CTLA4, rescue anti-IL-6R q = toci), cytokines (q = IL2), corticosteroids (q = dex), and injectable vaccine adjuvants (q = adj) are tracked directly as Category 1 (Dynamic) substances inside A_q(t,ai).
+   - Bulky antibodies (~150 kDa) naturally take lower effective diffusivity D_eff_q_i and lower transvascular/tissue sieving factors (rf_vasc_q, rf_q) than small-molecule chemo drugs, automatically capturing poor antibody penetration into high-pressure tumor cores.
+   - At low antibody doses where receptor binding saturates cellular uptake (target-mediated drug disposition, TMDD), linear ke_q'(i) * A_q(t,i) can be replaced by the Michaelis-Menten uptake note already documented in Section 1.
+   - All of these agents support BOTH systemic IV administration R_q_sys(t) AND direct intratumoral injection R_q_inj(t,i) using the local-ODE grid set L_q below.
+
 2) Homeostatic substances (oxygen, glucose, baseline nutrients): Do NOT solve a central ODE. Instead, clamp their concentration in the central compartment Sc to their steady physiological blood level Cj_homeo (a fixed boundary condition):
    Cj(t,c) = Cj(t,c') = Cj(t,ti) = Cj_homeo   for all ti in Nc
    Aj(t,ai) = Cj_homeo * AVj(ai)               for all ai in Sc
@@ -604,6 +640,38 @@ Where:
 - keq'(i) >= 0 is optional local cellular uptake/binding rate (0 if cells do not consume substance q).
 
 Concentration is recovered as usual via Cq(t,i) = Aq(t,i) / AVq(i,t), and its Hill response hq(t,i) plugs directly into the PD hazard layer (setting PD sensitivities to 0 if substance q acts only on non-PD modules like ECM).
+
+Note (Direct intratumoral / local administration):
+
+Local injection is modeled as a SOURCE TERM in the grid equations, not as a boundary condition.(A Dirichlet clamp, as used for homeostatic substances, would hold the concentration fixed forever and supply unlimited drug.)
+
+Split the administration rate of substance q:
+   R_q(t) = R_q_sys(t) + Sum over i of R_q_inj(t,i)
+where R_q_sys(t) enters dA(t,c)/dt as before, and R_q_inj(t,i) >= 0 is the rate injected into grid i:
+   R_q_inj(t,i) = w_i * R_q_loc(t),   w_i >= 0,   Sum over i of w_i = 1
+w_i is the spread of the injectate over the needle track / depot (a single grid is allowed).
+For a bolus at time t0: A_q(t0+,i) = A_q(t0-,i) + w_i * Dose_q.
+
+Let L_q be the set of "local-ODE grids" for substance q: every grid in the injection region and its neighbours, until C_q(t,i) is within tolerance of C_q(t,c). Grids in L_q are solved with their own ODE even if they are in Nc (the property C(t,ti) = C(t,c) is suspended for q on L_q):
+
+dA_q(t,i)/dt = R_q_inj(t,i)
+               + Sum over j in Nbr_i of [ k_q(j,i)*A_q(t,j) - k_q(i,j)*A_q(t,i) ]
+               - k_q(i,c) * [ A_q(t,i) - C_q(t,c)*AV_q(i) ]
+               - (k_decay_q + ke_q'(i)) * A_q(t,i)          for i in L_q
+
+The exchange with blood uses the actual (dynamic) central concentration C_q(t,c), not a fixed C_q_homeo. For mass conservation, the same washout flux must appear in the central ODE:
+
+dA_q(t,c)/dt = R_q_sys(t) - ke_q*A_q(t,c) + (existing peripheral exchange terms) + Sum over i in L_q of k_q(i,c) * [ A_q(t,i) - C_q(t,c)*AV_q(i) ]
+
+(If a grid in L_q is also in Nc, its volume AV_q(i) is no longer part of the uniform central pool for q, so subtract it from AV_q(c) while i is in L_q and add it back on reverting.)
+
+Total injected mass is then conserved:
+   Sum of dose = amount in tumor + amount in c, p + eliminated + bound.
+
+Once C_q(t,i) returns within tolerance of C_q(t,c) for a grid in Nc, it leaves L_q and reverts to the usual uniform-central treatment, C_q(t,ti) = C_q(t,c).
+
+Control variables: injection site(s), w_i, volume and timing become additional decision variables in the schedule optimization.
+
 
 2)Inspiration from traditional ABM models
 
@@ -728,7 +796,7 @@ Here, the different components are defined as mutually exclusive physical volume
 
    The physical volume occupied by the extracellular matrix will then be:
    VolECM_i(t) = ECMamount_i(t) * ECMhydratedSpecificVolume_i(t)
-   where ECMhydratedSpecificVolume_i represents the volume occupied per unit of dry matrix material, including its associated bound water. TODO:For now it is only updated between scans. But in future decide if to explicitly model it or not
+   where ECMhydratedSpecificVolume_i represents the volume occupied per unit of dry matrix material, including its associated bound water. 
 
    Safe non-negative update for ECMamount_i over small dt (holding S_ecm = ECMsynthesisRate_i and D_ecm = ECMdegradationCoeff_i quasi-static over [t, t+dt]):
    If D_ecm > 0:
@@ -818,7 +886,7 @@ Here, the different components are defined as mutually exclusive physical volume
    
    Macrophages enter grid i from blood/perfusion at baseline rate s_M_i (higher in well-perfused Nc grids, lower in poorly perfused Np grids), with extra recruitment triggered when dead debris builds up, and exit/die via natural turnover plus chemotherapy toxicity:
    
-   dM_i/dt = s_M_i * V_geom_i * (1 + eta_M * (phi_dead_i(t) / (phi_rec + phi_dead_i(t))))
+   dM_i/dt = s_M_i * (W_marrow(t) / W_marrow0) * V_geom_i * (1 + eta_M * (phi_dead_i(t) / (phi_rec + phi_dead_i(t))))
              - (d_M0 + d_M_chemo(C_i(t))) * M_i(t)
    
    Where:
@@ -1027,6 +1095,7 @@ c) Neighbor-to-Neighbor Porous Fluid Flow (Darcy's Law):
 
 3) Per-Timestep Coupling Order (Preventing Circularity & Negative Fluid):
    To avoid any circular dependency between VolFluid_i, V_phys_i, and P_fluid_i within a single step [t, t+dt]:
+   - Step 0 (PK, Systemic Toxicity & Endogenous Production at time t): Using current organ damage D_org(t), live cell counts N_ik(t), oxygen h_O2(t,i), and the previous step's death counts delta_D_ik_true, update quasi-static ke_q(t), ke_q'(i), and Category 3 production rates (Prod_MMP, Prod_acid, Prod_lysis, and any local prodrug Prod_m). Evolve the PK ODEs and Section 3 systemic toxicity ODEs (Friberg W_u and D_org) over [t, t+dt] to obtain substance profiles C_q(u,i) on [t, t+dt]. Using the same start-of-step counts, previous death counts delta_D_ik_true, and updated C_q profiles, evolve the continuous innate, adaptive, and CAR-T immune ODEs (M_i, Ec, E_iA, E_iX, E_CAR_c, E_CAR_mem, E_CAR_iA, E_CAR_iX) and the systemic CRS cytokine ODE C_CRS(t,c) over [t, t+dt] before evaluating Stage 1 immune-killing hazards (l_k_death_Tcell + l_k_death_CAR) in Step 2.
    - Step 1 (Evaluate Pressures & Fluxes at time t): Using volumes at the start of step t, compute P_solid_i(t), P_fluid_i(t), and netFluidExchange_i(t).
    - Step 2 (Local Transitions & Volume Updates): Run local Markov transitions (using phi_crowd_i(t)), update VolDead_i, mitosisWaterUptakeRate_i and deathWaterReleaseRate_i, update ECMamount_i and cellSize_ik (applying the VolFluid_min_i swelling cap with netFluidExchange_i(t) and deathWaterReleaseRate_i(t)), and update VolFluid_i(t+dt).
    - Step 3 (Spatial Cell Transport): Run stochastic cell migration/advection F_ijk(t) using P_solid_i(t) (or P_solid computed from post-local volumes), update N_ik_new(t) and VolCell_i(t+dt), and recompute final V_phys_i(t+dt).
@@ -1069,6 +1138,13 @@ c) Apply beta_i to all outgoing fluxes from grid i BEFORE summing neighbor inflo
                            + Sum over j in Nbr_i(t) of [ Q_j_to_i - Q_i_to_j ]
    
    Guarantee: Because total outflow from grid i cannot exceed max(0, VolFluid_i(t) - VolFluid_min_i) and all inflows are non-negative, VolFluid_i(t) + netFluidExchange_i(t) * dt >= VolFluid_min_i holds strictly, inter-grid fluid mass is strictly conserved, and the Section 3 cellular swelling cap (alpha_i) works unchanged.
+
+   Injection volume: if the injectate into tumour has volume, add Q_inj_i(t) = w_i * (injected volume rate) to
+   netFluidExchange_i(t):
+      netFluidExchange_i(t) = Q_vasc_eff_i - Q_lymph_eff_i + Sum over j in Nbr_i of [Q_j_to_i - Q_i_to_j] + Q_inj_i(t)
+   Q_inj_i(t) >= 0 is an external inflow, so it enters after the outflow limiter and cannot violate VolFluid_min. It transiently raises P_fluid_i, which the existing pressure and flux-limiter equations then handle.
+
+   (Note: If living CAR-T cells are injected directly into the tumor in a liquid carrier medium -- Section 5d -- include their carrier fluid rate Q_inj_CAR_i(t) = w_CAR_i * (injected CAR-T carrier volume rate) inside Q_inj_i(t). It is a non-negative external inflow, so VolFluid_i >= VolFluid_min_i and fluid conservation remain strictly guaranteed.)
 
 PK-Grid Geometry Coupling and Adaptive Mesh Refinement (Split and Merge):
 
@@ -1115,16 +1191,16 @@ Automatic Verification of PK Conservation Constraints:
      Conv_vl_q(t,i) = rf_vasc_q * [ Q_vasc_in_i * C_q_blood - beta_i * Q_vasc_out_i * C_q(t,i) ]
                     - rf_q * Q_lymph_eff_i * C_q(t,i)
      (where C_q_blood = C_q(t,c) for Categories 1 & 2, and C_q_blood = C_q_homeo for Category 3).
-  Modifications to the PK ODEs:
-  - For Category 1 & 2 substances in poorly perfused grids a in Np:
-  Add  + Conv_nbr_q(t,a) + Conv_vl_q(t,a)  to dA_q(t,a)/dt.
-  (For any neighbor j in Nc, use C_q(t,j) = C_q(t,c) inside Conv_nbr_q.)
+  Modifications to the PK ODEs (Unifying Np and Intratumoral Injection Grids L_q):
+  - For Category 1 & 2 substances in any grid a in (Np U L_q):
+    Add  + Conv_nbr_q(t,a) + Conv_vl_q(t,a)  to dA_q(t,a)/dt.
+    (For any neighbor j in Nc \ L_q, use C_q(t,j) = C_q(t,c) inside Conv_nbr_q.)
   - For Category 3 (tumor-produced) substances across ALL grids i:
-  Add  + Conv_nbr_q(t,i) + Conv_vl_q(t,i)  to dA_q(t,i)/dt.
-  - Exact Central Mass Conservation (Category 1 dynamic drugs ONLY):
-  To ensure zero drug mass is created or destroyed across the Np <-> c interface, add the exact opposite convective return terms to dA_q(t,c)/dt:
-  + Sum over a in Np of [ rf_q * Sum over ti in (Nbr_a intersect Nc) of (Q_a_to_ti * C_q(t,a) - Q_ti_to_a * C_q(t,c)) ]
-  + Sum over a in Np of [ rf_vasc_q * (beta_a * Q_vasc_out_a * C_q(t,a) - Q_vasc_in_a * C_q(t,c)) + rf_q * Q_lymph_eff_a * C_q(t,a) ]
+    Add  + Conv_nbr_q(t,i) + Conv_vl_q(t,i)  to dA_q(t,i)/dt.
+  - Exact Central Mass Conservation (Category 1 dynamic drugs & immunotherapies ONLY):
+    To ensure zero mass is created or destroyed across the (Np U L_q) <-> c interface without double-counting grids in (Np intersect L_q), add the exact opposite convective return terms to dA_q(t,c)/dt:
+    + Sum over a in (Np U L_q) of [ rf_q * Sum over ti in (Nbr_a intersect (Nc \ L_q)) of (Q_a_to_ti * C_q(t,a) - Q_ti_to_a * C_q(t,c)) ]
+    + Sum over a in (Np U L_q) of [ rf_vasc_q * (beta_a * Q_vasc_out_a * C_q(t,a) - Q_vasc_in_a * C_q(t,c)) + rf_q * Q_lymph_eff_a * C_q(t,a) ]
   Note: Writing C_q(t,i) = A_q(t,i) / AV_q(i) keeps the PK ODE system strictly linear in A_q over each quasi-static step, and upwind fluxes guarantee solute amounts stay non-negative while conserving mass identically across shared faces.
 
 2) Composite Grid Dissimilarity Metric (D_ij and E_i):
@@ -1161,7 +1237,7 @@ On a fixed 3D Eulerian grid, splitting increases spatial resolution where tissue
 a) Splitting Trigger Condition:
    Grid i splits at the end of a timestep if BOTH hold:
    - Resolution floor: V_geom_i > V_min_box (prevents infinite subdivision and keeps boxes large enough for macroscopic volume/PK assumptions).
-   - Refinement need: E_i(t) > E_split (steep clone, packing, or substance gradient) OR grid i is a coarse healthy-margin box that cancer cells have just entered (keeps the invading tumor rim finely resolved).
+   - Refinement need: E_i(t) > E_split (steep clone, packing, or substance gradient) OR grid i is a coarse healthy-margin box that cancer cells have just entered (keeps the invading tumor rim finely resolved). (Also split coarse boxes that lie inside an active intratumoral drug injection depot L_q or receive direct intratumoral CAR-T injection R_CAR_inj(t,i) > 0, so steep local depot fronts stay finely resolved.)
    (Optional 2:1 balance rule: If splitting grid i would make it more than one refinement level finer than any face neighbor j, split j as well to keep face geometry and gradients smooth.)
 
 b) Slope-Limited Sub-Grid Gradient Reconstruction:
@@ -1194,6 +1270,7 @@ c) Conservative State Transfer to Children m = 1..8:
    - PK Substance Amounts A_q (Exact Mass Conservation):
      - If grid i is in Nc AND q is blood-supplied (Category 1 or 2): C_q(t,m) = C_q(t,c), so A_q(t,m) = C_q(t,c) * AV_q(m) (Sum_m A_q(t,m) = A_q(t,i) identically).
      - Otherwise (any Np grid, OR any Category 3 tumor-produced substance such as MMP/acid/lysis): reconstruct C_q_m via the slope-limited gradient on C_q and set A_q(t,m) = C_q_m * AV_q(m). (Under AV_q(m) = AV_q(i) / 8, Sum_m A_q(t,m) = A_q(t,i) holds identically; if using the optional dynamic AV_q extension where AV_q(m) varies across children, normalize via A_q(t,m) = A_q(t,i) * [C_q_m * AV_q(m)] / [Sum_{m'} C_q_m' * AV_q(m')] to keep mass conservation exact.)
+     - For any substance q with i in L_q (local injection active), use the slope-limited reconstruction on C_q, NOT the Nc shortcut C_q(t,m) = C_q(t,c). All children m inherit membership in L_q.
    - Bookkeeping & Rates:
      Mark parent i inactive, activate children m = 1..8, update neighbor lists Nbr, shared face areas Area, distances d, PK transfer rates k_q (Part 1), uptake rates keq'(m), and production rates Prod_q(m) from the new child populations.
 
@@ -1205,6 +1282,7 @@ To keep all boxes strictly cuboidal without irregular shapes, merging acts on co
 a) Merge Trigger Conditions (ALL Must Hold Simultaneously):
    - Complete Leaf Group & Size Ceiling: All 8 siblings m = 1..8 are active leaf boxes AND V_geom_P <= V_max_box.
    - Perfusion Boundary Lock (Nc / Np Isolation): All 8 siblings MUST share the same PK classification (all 8 in Nc, OR all 8 in Np). Never merge an Nc box with an Np box.
+   - For any substance q with local injection, all 8 siblings must be in the same state with respect to L_q (all in L_q, or none), and must satisfy the existing D_mm' < D_merge criterion. Never merge a sibling group that straddles the edge of L_q.
    - Homogeneity with Hysteresis: Every neighboring pair (m, m') within the 8 siblings satisfies:
      D_mm'(t) < D_merge
      where D_merge < E_split (e.g., D_merge = 0.5 * E_split) to prevent oscillatory split-merge chattering.
@@ -1240,7 +1318,647 @@ b) Conservative State Transfer on Merge (m = 1..8 -> P):
 
 
 
+3) Modelling the effect of drugs on organs(Systemic toxicity) and the feedback on PK:
 
+We will divide the systemic toxicity into two categories: reversible acute toxicity (e.g. bone marrow or any fast growing tissue in general) and cumulative/irreversible organ damage (e.g. heart, kidney, liver, nerves). Each category will have its own mathematical model to capture the dynamics of drug-induced toxicity and recovery.
+WE will use the following models for each category. They are already established in literature and have been validated across multiple chemotherapy regimens.
+
+a) Generalized Friberg Stem-Cell Transit Toxicity Model (Friberg 2002 Template)
+   General semi-physiological template for ANY fast-renewing healthy tissue u (e.g., u in {neutrophils, platelets, RBCs, GI_mucosa, oral_mucosa}) where chemotherapy harms dividing stem/progenitor cells, functional toxicity appears after a maturation lag, and depletion triggers homeostatic rebound.
+
+   For each renewing tissue/lineage u, uses an (m_u + 2)-compartment transit chain:
+   Proliferating stem/progenitor cells (P_u) -> m_u Maturation/transit stages (T_u_1, T_u_2, ..., T_u_m_u) -> Mature functional cells (W_u), with rebound feedback (W_u0 / W_u)^gamma_u:
+
+   dP_u/dt    = k_tr_u * P_u * (1 - E_inhib_u(C_u(t))) * (W_u0 / max(W_u, eps_u))^gamma_u
+                - (k_tr_u + E_kill_u(C_u(t))) * P_u
+   dT_u_1/dt  = k_tr_u * (P_u - T_u_1)
+   dT_u_r/dt  = k_tr_u * (T_u_r-1 - T_u_r)     for r = 2, 3, ..., m_u
+   dW_u/dt    = k_tr_u * T_u_m_u - k_circ_u * W_u
+
+   Where:
+   - C_u(t) is the driving drug/metabolite concentration vector for tissue u (typically central C(t,c) for well-perfused marrow/gut crypts, or peripheral C(t,p) for slower-equilibrating tissues).
+   - E_inhib_u(C_u(t)) in [0, 1] is fractional inhibition of stem-cell division:
+     E_inhib_u(C_u(t)) = min(1, Sum over q of [ Emax_u,q * h_u,q(C_q,u(t)) ] + optional 2-way synergy terms for multi-drug chemo).
+     (CAR-T CRS hematotoxicity / ICAHT hook: Severe systemic cytokine inflammation also suppresses marrow stem-cell recovery. For bone-marrow lineages u in {neutrophils, platelets, lymphocytes}, add + E_crs_u * h_CRS_eff(t) inside the min(1, ...) of E_inhib_u, where E_crs_u in [0, 1] is maximum CRS-driven marrow suppression and h_CRS_eff(t) is the effective CRS Hill signal from Section 3c.)
+   - E_kill_u(C_u(t)) >= 0 is optional direct cytotoxic stem-cell kill rate (same Hill-response + optional 2-way synergy form; set to 0 for purely cytostatic suppression). Separating E_kill_u from E_inhib_u prevents the rebound term (W_u0 / W_u)^gamma_u from accidentally amplifying cell death when drug suppression exceeds 1.
+   - k_tr_u is the maturation transit rate constant; Mean Transit Time through the pipeline is MTT_u = (m_u + 1) / k_tr_u (controls the lag before W_u hits bottom, e.g. ~7-14 days for neutrophils, ~3-7 days for GI/oral mucosa).
+   - k_circ_u is the natural clearance / shedding rate of mature functional cells W_u (need NOT equal k_tr_u, which lets the template handle long-lived mature cells like RBCs or platelets as well as short-lived neutrophils).
+   - gamma_u > 0 controls homeostatic rebound strength when W_u drops below baseline W_u0 (eps_u > 0 is a tiny floor preventing division by zero if W_u -> 0).
+   - Exact baseline steady state (no drug, W_u = W_u0):
+     P_u0 = T_u,1_0 = ... = T_u,m_u_0 = (k_circ_u / k_tr_u) * W_u0.
+   - Classic Friberg Neutrophil Special Case:
+     Set u = neutrophils, m_u = 3, k_tr_u = k_circ_u, and E_kill_u = 0 -> recovers the exact 5-compartment Friberg (2002) myelosuppression model with  P0 = T1_0 = T2_0 = T3_0 = W0.
+   - Optimization safety constraint:
+     W_u(t) >= W_u_crit  for all t in [0, T]  (and ratio W_u(t)/W_u0 tracks tissue health for downstream couplings like macrophage/T-cell influx).
+
+   Note:This model is used only for fast-renewing healthy tissues. Does not apply to slow/non dividing organs injured directly (heart, kidney, liver, nerves -- use stuff given below for it).
+
+
+b) Cumulative / Reversible Organ Damage Model (Heart, Kidney, Liver, Nerves)
+   General 1-ODE template for slow-dividing or non-dividing healthy organs (org in {heart, kidney, liver, nerves}) injured directly by drugs or toxic metabolites rather than through a fast stem-cell transit pipeline:
+
+   dD_org/dt = (Sum over q of [ kappa_org_q * h_org_q(C_q_org(t)) ])
+               + kappa_irAE_org * (Ec(t) / Ec_0) * (c_ctla * h_CTLA4(t,c) + c_pd1 * h_PD1(t,c) + c_dual * h_CTLA4(t,c) * h_PD1(t,c)) * (1 - eta_dex_irAE * h_dex(t,c))
+               + kappa_offtumor_org * alpha_CAR_org * (E_CAR_c(t) / (K_off_org + E_CAR_c(t)))
+               + kappa_crs_org * h_CRS_eff(t) * (1 + c_car_bbb_org * (E_CAR_c(t) / (K_bbb_org + E_CAR_c(t))))
+               - k_rep_org * D_org(t)
+
+   Where:
+   - org = index of healthy organs, now extended to org in {heart, kidney, liver, nerves, lung, gut, neuro} (where org = neuro tracks CNS neurotoxicity / ICANS).
+   - Autoimmune irAE term (Checkpoint inhibitors -- colitis, pneumonitis, hepatitis, myocarditis):
+     * kappa_irAE_org >= 0 = maximum autoimmune organ injury rate driven by hyper-activated systemic T-cells Ec(t) relative to baseline pool Ec_0.
+     * h_CTLA4(t,c), h_PD1(t,c) in [0, 1] = central plasma Hill responses of systemic anti-CTLA-4 and anti-PD-1/PD-L1.
+     * c_ctla, c_pd1, c_dual >= 0 = single-agent and dual-blockade synergy weights (clinically, combining anti-CTLA-4 + anti-PD-1 spikes severe irAE risk via c_dual).
+     * eta_dex_irAE in [0, 1] = corticosteroid (q = dex) suppression of autoimmune irAE inflammation.
+     * Intratumoral benefit: Direct intratumoral ICI injection yields much lower systemic C_q(t,c) than IV dosing, automatically reducing irAE organ injury while keeping local tumor concentration high.
+   - CAR-T on-target, off-tumor injury term (critical for solid-carcinoma antigens also expressed weakly on healthy organs):
+     * alpha_CAR_org in [0, 1] = low healthy-organ expression level of the CAR target antigen (0 if organ does not express the target).
+     * kappa_offtumor_org >= 0 = maximum off-tumor injury rate by circulating CAR-T cells E_CAR_c(t), with half-maximal pool K_off_org > 0.
+     * Intratumoral benefit: Locoregional / intratumoral CAR-T injection keeps initial circulating E_CAR_c(t) lower than IV infusion, naturally lowering systemic off-tumor damage.
+   - CRS / ICANS organ-injury term (primarily org = neuro for blood-brain barrier breakdown / ICANS, and optionally heart/kidney/lung for severe CRS organ stress):
+     * kappa_crs_org >= 0 = maximum organ injury rate caused by effective systemic CRS signal h_CRS_eff(t) (from Section 3c).
+     * c_car_bbb_org >= 0, K_bbb_org > 0 = amplification of CNS injury (org = neuro) when circulating CAR-T cells E_CAR_c(t) cross a CRS-disrupted blood-brain barrier (set c_car_bbb_org = 0 for non-CNS organs).
+   - D_org(t) >= 0 = cumulative/current functional damage state of organ org at time t (dimensionless damage index; 
+     D_org = 0 means completely healthy,
+     D_org = D_org_max means clinically unacceptable / dose-limiting organ injury;
+     can be scaled so D_org_max = 1 for every organ).
+   - D_org(0) = initial organ damage before treatment starts (0 for a treatment-naive patient, or > 0 if the patient has pre-existing organ injury / prior chemo).
+   - dD_org/dt = rate of change of organ damage over time (units: damage / time).
+   - q = substance index summing over all drugs and active/toxic metabolites in your PK vector (e.g., parent chemo drugs plus toxic metabolites like doxorubicinol or acrolein; set kappa_org_q = 0 for non-toxic substances like oxygen, nutrients, or drugs that do not harm that organ).
+   - C_q_org(t) = concentration of substance q driving injury in organ org at time t (typically central blood concentration C_q(t,c) for well-perfused organs like liver/kidney/heart, or peripheral C_q(t,p) for slow-equilibrating tissues like peripheral nerves).
+   - h_org_q(C_q_org(t)) in [0, 1] = organ-specific saturating Hill response of organ org to substance q:
+     h_org_q(C_q_org(t)) = C_q_org(t)^(n_org_q) / (EC50_org_q^(n_org_q) + C_q_org(t)^(n_org_q))
+     where EC50_org_q is the concentration causing half-maximal injury rate in organ org, and n_org_q is the Hill steepness coefficient.
+     (Note: For linear low-concentration cumulative AUC toxicity where no clear saturation threshold is known, h_org_q can simply be replaced by C_q_org(t), and optional 2-way synergy terms kappa_org_qr * h_org_q * h_org_r can be added if two drugs compound toxicity on the same organ.)
+   - kappa_org_q >= 0 = maximum rate at which substance q causes damage to organ org at saturating concentration (units: damage / time).
+   - k_rep_org >= 0 = natural repair / recovery rate constant of organ org (units: 1 / time).
+     * k_rep_org = 0 -> purely irreversible cumulative toxicity (e.g., lifetime
+       anthracycline heart damage cap; D_org only ever goes up).
+     * k_rep_org > 0 -> reversible or partially reversible injury (e.g., moderate
+       for liver regeneration, very small for kidney/nerve recovery).
+   - Optimization safety constraint (Goals 1 & 2):
+     D_org(t) <= D_org_max   for all t in [0, T] and all modeled organs org.
+
+Organ-to-PK Clearance Feedback
+Links liver and kidney injury from the D_org(t) organ damage module straight back into the central elimination rate constant ke_q of Category 1 (dynamic) drugs and active/toxic metabolites in the existing system:
+ke_q(t) = max(ke_q_min, ke_q0 * (1 - psi_liver_q * D_liver(t) - psi_kidney_q * D_kidney(t)))
+Where:
+- q = substance index for a Category 1 (dynamic) drug or active/toxic metabolite.
+  (Does NOT apply to Category 2 homeostatic solutes or Category 3 endogenous substances, which do not use central elimination ke_q.)
+- ke_q(t) > 0 = effective time-dependent central elimination rate constant of substance q at time t (units: 1 / time). Replaces the fixed kej in the previous dA_q(t,c)/dt equation (and in central parent-to-metabolite conversion when you add Section 3).
+- ke_q0 > 0 = baseline (healthy) central elimination rate constant of substance q when D_liver(t) = 0 and D_kidney(t) = 0 (units: 1 / time).
+- D_liver(t), D_kidney(t) >= 0 = current functional damage states of the liver and kidneys from your D_org(t) module (normalized so 0 = completely healthy and D_org_max = 1 = clinical failure threshold; if not normalized to 1, simply write D_liver(t)/D_liver_max and D_kidney(t)/D_kidney_max here).
+- psi_liver_q >= 0 = hepatic clearance sensitivity of substance q (fraction of substance q's baseline elimination lost when liver damage reaches D_liver = 1; dimensionless when D_liver is normalized).
+  * High for hepatically cleared drugs (e.g., doxorubicin, paclitaxel, irinotecan).
+  * Set to 0 for drugs cleared purely by the kidneys.
+- psi_kidney_q >= 0 = renal clearance sensitivity of substance q (fraction of substance q's baseline elimination lost when kidney damage reaches D_kidney = 1; dimensionless when D_kidney is normalized).
+  * High for renally cleared drugs (e.g., cisplatin, carboplatin, methotrexate).
+  * Set to 0 for drugs cleared purely by the liver.
+- Structural constraint (when D_org is normalized to [0, 1]):
+  psi_liver_q + psi_kidney_q <= 1.
+  The leftover fraction (1 - psi_liver_q - psi_kidney_q) represents non-hepatic, non-renal elimination (spontaneous chemical breakdown, plasma esterases, biliary or cellular/protein binding).
+- ke_q_min > 0 = strict positive floor on elimination rate (units: 1 / time; typically set to baseline non-organ clearance, or a tiny residual rate).
+  Guarantees ke_q(t) never hits 0 or turns negative even if an extreme dose temporarily pushes D_liver or D_kidney above 1 during optimization searches.
+Quasi-Static Update Rule (Keeping PK Linear Over Small dt):
+Evaluate ke_q(t) using D_liver(t) and D_kidney(t) at the start of each step [t, t+dt]
+and hold ke_q(t) constant across that step (exact same quasi-static rule used for
+ke_q'(i)). This keeps dA_q(t,c)/dt strictly linear in A_q during each step.
+Physical Behavior:
+- Healthy organs (D_liver = D_kidney = 0): ke_q(t) = ke_q0 
+- Overdosing injures liver/kidneys -> D_liver or D_kidney rises -> ke_q(t) drops -> drug stays in blood longer (higher AUC) -> tumor exposure AND further organ toxicity both snowball naturally (realistic clinical toxicity spiral).
+Note (Monoclonal Antibodies & Cytokines):
+Large protein immunotherapies (anti-PD-1/PD-L1, anti-CTLA-4, tocilizumab) are cleared via cellular catabolism and FcRn recycling rather than liver enzymes or kidney filtration, so set psi_liver_q = 0 and psi_kidney_q = 0 for antibodies (their central clearance stays at ke_q0 unless target-mediated uptake changes).
+
+c) Cytokine Release Syndrome (CRS) Model and Rescue Drugs (Tocilizumab / Steroids):
+
+Living CAR-T therapy (and high-dose cytokine therapy) can trigger a dangerous systemic inflammatory storm (CRS, driven largely by IL-6 and IFN-gamma released when engaged CAR-T cells activate macrophages/monocytes).
+
+1) Global CAR-T Target Engagement & Macrophage Amplification Signal Eng_CAR_tot(t):
+   Eng_CAR_tot(t) = Sum over all active grids i of
+                    [ E_CAR_iA(t) * (N_CAR_pos_i(t) / (K_eng * V_geom_i + N_CAR_pos_i(t)))
+                      * (1 + b_mac_crs * (M_i(t) / (K_mac_crs * V_geom_i + M_i(t)))) ]
+
+   Where:
+   - E_CAR_iA(t), N_CAR_pos_i(t) = active CAR-T cells and CAR-target tumor burden in grid i (Section 5d).
+   - K_eng > 0 = target tumor cell density (cells / volume) at which CAR-T engagement reaches half-maximum (multiplied by V_geom_i for octree invariance).
+   - M_i(t) = local active macrophages from Section 2.4, with b_mac_crs >= 0 and density constant K_mac_crs > 0 capturing macrophage-amplified IL-6 surge.
+
+2) Systemic CRS Cytokine ODE C_CRS(t,c):
+   dC_CRS(t,c)/dt = (1 - eta_dex_crs * h_dex(t,c))
+                    * [ sigma_CRS * Eng_CAR_tot(t)
+                        + sigma_CRS_off * E_CAR_c(t) * (Sum over org of alpha_CAR_org)
+                        + sigma_CRS_IL2 * h_IL2(t,c) * Ec(t) ]
+                    - k_clear_CRS * C_CRS(t,c)
+
+   Where:
+   - C_CRS(t,c) >= 0 = lumped systemic inflammatory CRS cytokine concentration (e.g., IL-6/IFN-gamma proxy) in blood c.
+   - sigma_CRS >= 0 = CRS cytokine release rate per engaged CAR-T cell.
+   - sigma_CRS_off >= 0 = CRS release from circulating CAR-T cells encountering off-tumor antigen on healthy organs.
+   - sigma_CRS_IL2 >= 0 = optional systemic cytokine-storm contribution from high-dose IL-2 stimulating Ec(t).
+   - k_clear_CRS > 0 = natural blood clearance rate of inflammatory cytokines (units: 1 / time).
+   - eta_dex_crs in [0, 1] = suppression of inflammatory cytokine production by systemic corticosteroids (q = dex).
+
+3) Tocilizumab (Anti-IL-6R) Rescue Blockade and Safety Constraint:
+   Tocilizumab (q = toci in Category 1 PK) blocks IL-6 receptors on host tissues without halting CAR-T tumor killing. Define the effective tissue-damaging CRS level and its Hill response:
+
+   C_CRS_eff(t,c) = C_CRS(t,c) * (1 - eta_toci * h_toci(t,c))
+   h_CRS_eff(t)   = C_CRS_eff(t,c)^n_crs / (EC50_crs^n_crs + C_CRS_eff(t,c)^n_crs)
+
+   Where:
+   - eta_toci in [0, 1] = maximum receptor blockade efficiency of tocilizumab, with Hill response h_toci(t,c).
+   - EC50_crs > 0, n_crs > 0 = half-maximal CRS severity threshold and Hill steepness.
+   - Optimization safety constraint (Goals 1 & 2):
+     C_CRS_eff(t,c) <= C_CRS_max   for all t in [0, T]
+     (Directly governs split CAR-T dosing, intratumoral vs. IV route choice, and timing of tocilizumab / dexamethasone rescue.)
+
+4) Drug Metabolites, Cell-Released Metabolites, and Death Byproducts:
+
+We model metabolites and cellular byproducts selectively: ONLY substances that have a meaningful biological effect on tumor transitions, the microenvironment, or systemic organ toxicity are tracked explicitly. Chemically inert breakdown products excreted in urine or bile are NOT modeled separately, because their removal is already fully accounted for by ke_q(t) and ke_q'(i).
+
+
+a) Active and Toxic Drug Metabolites (Systemic Cascade and Local Prodrug Activation):
+
+For biologically active or toxic drug metabolites (such as active forms of prodrugs like irinotecan -> SN-38 or capecitabine -> 5-FU, or organ-toxic metabolites like doxorubicinol and acrolein), we relax the earlier assumption that all entries of the substance vector A_q are independent and introduce sparse parent-to-metabolite coupling.
+
+(Note on Protein Immunotherapies: Monoclonal antibodies and cytokines such as anti-PD-1, anti-CTLA-4, IL-2, and tocilizumab degrade into ordinary amino acids rather than active or toxic small-molecule metabolites, so set f_(r->m) = 0 for protein immunotherapies.)
+
+Case 1 -- Systemic (Hepatic/Central) Parent-Metabolite Cascade (Category 1):
+Keep any active or toxic systemic metabolite m as a Category 1 (Dynamic) substance inside A_q(t,ai). A fraction of parent drug r's central elimination converts directly into metabolite m inside the central compartment c.
+
+Modify the central ODE dA_m(t,c)/dt for metabolite m by adding the metabolic production source term:
+
+
+So the central ODE for metabolite m becomes:
+dA_m(t,c)/dt = R_m_sys(t)
+               + Sum over parent drugs r of [ f_(r->m) * ke_r(t) * A_r(t,c) ]
+               - ke_m(t) * A_m(t,c)
+               + (existing peripheral, local-injection L_m, and convective exchange terms)
+
+Where:
+- r = substance index of a parent drug in Category 1.
+- m = substance index of an active or toxic metabolite in Category 1.
+- R_m_sys(t) = direct systemic administration rate of m (usually 0 unless m is also administered directly).
+- ke_r(t) > 0 = time-dependent central elimination rate constant of parent drug r (from the Section 3 organ-to-PK clearance feedback model).
+- ke_m(t) > 0 = time-dependent central elimination rate constant of metabolite m.
+- A_r(t,c) = amount of parent drug r in central compartment c at time t.
+- f_(r->m) in [0, 1] = conversion fraction of eliminated parent drug r that becomes active metabolite m (assuming A_q is tracked in molar units; if tracked in mass units, multiply by the molecular weight ratio MW_m / MW_r).
+- Conservation constraint: Sum over all tracked metabolites m of f_(r->m) <= 1. The remaining fraction (1 - Sum over m of f_(r->m)) represents inert excretion/breakdown and is discarded.
+- Note (High-dose saturation & organ split): Linear production f_(r->m) * ke_r(t) * A_r(t,c) assumes liver enzymes are not saturated; at very high doses, it can be replaced by a saturable Michaelis-Menten conversion rate. If a parent drug is split heavily between hepatic conversion and renal excretion, ke_r(t) can be split into ke_liver_r(t) + ke_kidney_r(t) + ke_other_r so liver damage specifically scales hepatic metabolite creation.
+
+
+Case 2 -- Local Tumor-Activated Prodrug Conversion (e.g., Hypoxia- or Enzyme-Activated Prodrugs):
+For prodrugs activated locally inside tumor tissue (such as hypoxia-activated prodrugs like evofosfamide), conversion occurs inside each tumor grid i rather than in the liver.
+
+Treat a short-lived, locally acting active metabolite m as a Category 3 (Endogenous / Tumor-Produced) substance with baseline plasma concentration C_m_homeo = 0 and local production rate:
+
+Prod_m(t,i) = Sum over parent drugs r of [ f_loc_(r->m)(h_O2(t,i)) * k_act_r(i) * A_r(t,i) ]
+
+Where:
+- Prod_m(t,i) >= 0 = local rate of active metabolite m generated inside grid i (plugs directly into the Category 3 transport ODE from Section 1).
+- k_act_r(i) >= 0 = local cellular uptake/activation rate constant of parent drug r in grid i (a subset of ke_r'(i) for i in Np or L_r; for hypoxia-activated prodrugs, conversion in well-perfused normoxic Nc grids is negligible because f_loc approaches 0 when oxygen is high).
+- h_O2(t,i) in [0, 1] = local oxygen Hill response in grid i at time t.
+- f_loc_(r->m)(h_O2(t,i)) in [0, 1] = local conversion fraction from parent r to active metabolite m (e.g., for a hypoxia-activated prodrug, a decreasing function of h_O2 such as f_max_(r->m) * (1 - h_O2(t,i))).
+- Note (Systemic spillover): If a locally activated metabolite survives long enough in blood to cause systemic organ toxicity, track m in Category 1 instead and include the washout return flux + Sum over i of k_m(i,c) * [A_m(t,i) - C_m(t,c) * AV_m(i)] in dA_m(t,c)/dt (same mass-conserving coupling used for L_q).
+
+Automatic Coupling:
+Once active/toxic metabolite m is included in the substance vector A_q, all existing stuff -- fixed-box AV_m(i), geometry-consistent k_m(i,j), convective fluid drag rf_m, octree split/merge conservation, PD Hill responses h_m(t,i), and Section 3 organ toxicity (Friberg and D_org) -- applies to metabolite m automatically with no extra framework required.
+
+b) Cell-Released Metabolic Byproducts: Lumped Acidosis Field (q = acid):
+
+Living and dying cells release hundreds of distinct molecules (lactate, H+, ROS, HMGB1, ATP, cytokines). Modeling each molecule separately would cause severe parameter explosion and unidentifiability. Instead, we lump endogenous cellular byproducts into two functional effective fields -- Metabolic Acidosis (q = acid) and Necrotic Lysis / SASP Bystander Signal (q = lysis) -- and drop both directly into our existing Category 3 (Endogenous / Tumor-Produced Substance) transport ODE from Section 1 (the exact same PDE/ODE template already used for MMP, including neighbor diffusion k_q(i,j), blood washout/buffering, and optional convective fluid drag Conv_nbr_q + Conv_vl_q).
+
+1) Category 3 Transport Parameters for q = acid:
+   - Baseline blood plasma level: C_acid_homeo > 0 (arterial blood actively buffers pH, so the blood exchange term -k_acid(i,c) * [A_acid(t,i) - C_acid_homeo * AV_acid(i)] pulls grid acidity back toward physiological blood baseline -- strongly in well-perfused Nc grids, weakly in poorly perfused Np cores).
+   - Natural decay and cellular uptake: k_decay_acid = 0 and ke_acid'(i) = 0 (clearance occurs through blood buffering, diffusion, and fluid washout).
+   - Diffusivity and convective drag: D_eff_acid_i > 0 and rf_acid in [0, 1] (small mobile solute, high diffusivity).
+
+2) Local Cellular Acid Production Rate Prod_acid(t,i):
+   Hypoxic and glycolytic tumor cells secrete metabolic acid (lactate / H+) into grid i at rate:
+
+   Prod_acid(t,i) = Sum over live cell states k of [ p_acid_k * (1 + g_hyp_k * (1 - h_O2(t,i))) * N_ik(t) ]
+
+   Where:
+   - Prod_acid(t,i) >= 0 = total metabolic acid production rate in grid i (plugs directly into the Category 3 ODE dA_acid(t,i)/dt).
+   - k = index over all live cellular states in grid i (both cancer clones and non-cancer cells).
+   - N_ik(t) = number of live cells of state k in grid i at time t.
+   - p_acid_k >= 0 = baseline aerobic acid/lactate secretion rate per cell of state k (higher for cancer clones exhibiting the Warburg effect; low for healthy stromal/parenchymal cells).
+   - g_hyp_k >= 0 = dimensionless hypoxic glycolysis amplification factor for state k (captures the Pasteur effect -- extra acid surge when oxygen drops).
+   - h_O2(t,i) in [0, 1] = local oxygen Hill response in grid i (held at its start-of-step value t inside Prod_acid over small dt so the Category 3 ODE remains strictly linear in A_acid).
+
+3) Downstream Couplings via Hill Response h_acid(t,i):
+   Concentration C_acid(t,i) = A_acid(t,i) / AV_acid(i) produces the standard Hill response h_acid(t,i) in [0, 1], which plugs directly into existing model hooks:
+   - ECM remodeling (Section 2.2): feeds into ECMdegradationCoeff_i(t) via beta_deg_acid > 0 (acidic microenvironments accelerate protease/MMP breakdown of collagen).
+   - Cellular PD hazards (Section 1): harms healthy stromal/margin cells (increasing normal-cell death/damage), alters cancer-cell proliferation/selection, and captures weak-base chemo drug neutralization via 2-way interaction terms B_ij_acid_drug or A_ij_acid_drug.
+   - Immune microenvironment (Section 5 / future immune module): suppresses active T-cell function and drives exhaustion in acidic tumor cores.
+
+c) Death Byproducts and Senescence Secretions: Lumped Lysis / Bystander Field (q = lysis):
+
+Dying cells -- especially necrotic cells whose membranes rupture -- spill toxic intracellular contents and damage-associated molecular patterns (DAMPs) into the surrounding microenvironment, causing bystander damage to nearby cells and recruiting immune cells. In addition, senescent cells (e.g., sB states) remain metabolically active and secrete inflammatory signaling factors (Senescence-Associated Secretory Phenotype, SASP) that alter neighboring tumor behavior. Both are captured in a single Category 3 effective field q = lysis.
+
+1) Category 3 Transport Parameters for q = lysis:
+   - Baseline blood plasma level: C_lysis_homeo = 0 (circulating blood washes away spilled cellular debris factors cleanly via -k_lysis(i,c) * A_lysis(t,i)).
+   - Natural enzymatic breakdown/inactivation: k_decay_lysis > 0 (lumped clearance of spilled intracellular toxins and cytokines).
+   - Optional local cellular binding/uptake: ke_lysis'(i) >= 0 (set to 0 if bystander signaling is treated as non-depleting).
+
+2) Local Production Rate Prod_lysis(t,i) (Coupled to Section 2.4 Death-Mode Branching):
+   Using the true cell-death counts by death pathway from the Markov step and the local senescent cell population:
+
+   Prod_lysis(t,i) = (1 / dt) * Sum over k, mode of [ sigma_lysis(mode) * delta_D_ik_true(t, mode) * cellSize_ik(t) ]
+                     + Sum over k in S_sen of [ sigma_sasp_k * N_ik(t) ]
+
+   Where:
+   - Prod_lysis(t,i) >= 0 = total local release rate of lysis/bystander/SASP signal in grid i (plugs directly into the Category 3 ODE dA_lysis(t,i)/dt).
+   - dt = discrete simulation timestep length.
+   - delta_D_ik_true(t, mode) = number of cells of state k in grid i that transitioned specifically to the Death state via pathway `mode` (e.g., necrosis, apoptosis) during the Markov step (EXCLUDING dividing parent cells, matching Section 2.4).
+   - cellSize_ik(t) = pre-death average physical volume of state k in grid i (so larger swollen cells release proportionally more intracellular material).
+   - sigma_lysis(mode) >= 0 = release intensity per unit lysed cell volume for death pathway `mode`. Set sigma_lysis(necrosis) >> sigma_lysis(apoptosis), because necrosis ruptures the plasma membrane and dumps toxins/DAMPs whereas apoptosis packages cellular contents cleanly into apoptotic bodies.
+   - S_sen = set of all senescent cell states (e.g., k_sA, k_sB).
+   - sigma_sasp_k >= 0 = continuous SASP cytokine secretion rate per senescent cell of state k (set to 0 if SASP effects are ignored).
+   - Causal timing note: Because delta_D_ik_true is realized at the end of a Markov step over [t-dt, t], Prod_lysis(t,i) uses the most recently completed step's death counts and is held constant across the subsequent PK transport step [t, t+dt], avoiding any circularity between PK and Markov draws.
+
+3) Downstream Couplings via Hill Response h_lysis(t,i):
+   Concentration C_lysis(t,i) = A_lysis(t,i) / AV_lysis(i) produces the standard Hill response h_lysis(t,i) in [0, 1], which plugs into:
+   - Bystander toxicity & SASP effects in PD hazards (Section 1): enters the additive and multiplicative Stage 1/2/3 hazard formulas (e.g., bystander damage/death on neighboring cells, or SASP-induced resistance/inflammation), resolving the earlier death-chemical TODO.
+   - Innate macrophage recruitment (optional enhancement to Section 2.4): h_lysis(t,i) can supplement phi_dead_i(t) as a fast-diffusing chemotactic recruitment signal for macrophages M_i(t).
+   - Adaptive immune infiltration (Section 5 / future immune module): acts as the primary local chemokine/DAMP signal boosting active T-cell infiltration into grid i.
+
+4) Octree Split and Merge Conservation (Automatic Inheritance):
+   Because both q = acid and q = lysis belong to Category 3, they automatically inherit the exact Section 2 AMR rules: slope-limited gradient reconstruction on C_q during 1-to-8 splits and AV_q-weighted mass conservation during 8-to-1 merges, with zero extra split/merge equations required.
+
+
+5) Endogenous Adaptive Immune System (Two-Scale Hybrid T-Cell Layer):
+
+Innate macrophages M_i(t) are already modeled in Section 2.4 for debris clearance. Here we layer the endogenous adaptive immune response (cytotoxic T-cells) on top of our existing fixed Eulerian octree grid, death-mode branching delta_D_ik_true(t, mode), Friberg bone-marrow output W_u(t), and Category 3 microenvironment fields (acid and lysis).
+
+All adaptive T-cell pools are tracked as continuous ODE populations (EXEMPT from the discrete integer Markov chain so they are never double-counted or double-killed, matching the Macrophage Accounting rule in Section 2.4), while their local voxel populations contribute directly to physical cellular volume VolCell_i(t).
+
+
+a) Systemic Adaptive T-Cell Pool Ec(t) in Central Compartment c:
+
+The circulating and lymphoid-reservoir tumor-reactive T-cell pool Ec(t) expands in response to immunogenic tumor antigens released by dying cancer cells across the tumor (boosted by macrophage antigen presentation M_i), receives baseline replenishment scaled by bone-marrow health W_u(t), and is depleted by systemic chemotherapy C(t,c).
+
+1) Global Immunogenic Antigen Presentation Rate Ag(t):
+   Let S_cancer be the set of all live cancer cell states, and let M(k) denote the clone/genotype of cancer state k. Using the true death counts from the most recently completed Markov step [t-dt, t] (excluding dividing parent cells):
+
+   Ag(t) = Ag_vac_sys(t)
+           + (1 / dt) * Sum over all active grids i of
+             [ (1 + b_apc * (M_i(t) / (K_apc * V_geom_i + M_i(t))) + b_adj * h_adj(t,i))
+               * Sum over k in S_cancer, mode of (alpha_M(k) * w_imm(mode) * delta_D_ik_true(t, mode)) ]
+
+   
+
+   
+
+   Where:
+   - Ag(t) >= 0 = effective systemic tumor antigen signal rate driving T-cell priming (units: antigen-weighted cells / time; held quasi-static over [t, t+dt] to avoid circularity with the current Markov step).
+   - alpha_M(k) >= 0 = antigenicity score of clone M(k) (how visible clone M(k) is to adaptive T-cells; clones that mutate toward alpha_M -> 0 evade immune recognition, producing natural immunoediting).
+   - w_imm(mode) >= 0 = immunogenicity weight of death pathway `mode` from Section 2.4 (HIGH for necrosis or immunogenic chemotherapy death, LOW for quiet apoptosis).
+   - M_i(t) = active macrophage count in grid i from Section 2.4 (acting as local antigen-presenting helpers).
+   - b_apc >= 0 = maximum fold-boost in antigen presentation provided by local macrophages.
+   - K_apc > 0 = macrophage density (cells / volume) at which macrophage antigen-presentation assistance reaches half its maximum (multiplying by V_geom_i guarantees Ag(t) is strictly invariant under octree splits and merges).
+   - Ag_vac_sys(t) >= 0 = external systemic cancer vaccine antigen priming signal (e.g., mRNA or peptide vaccine schedule; 0 when no vaccine is administered).
+   - b_adj >= 0 = boost in local antigen cross-presentation driven by an intratumoral vaccine adjuvant / innate agonist (q = adj, Hill response h_adj(t,i); 0 if unused).
+   - L_niche_max > 0 = shared systemic lymphoid homeostatic carrying capacity (replaces Ec_max; when no CAR-T is given, E_CAR_c = E_CAR_mem = 0 and f_niche reduces identically to max(0, 1 - Ec / L_niche_max)).
+   - rho_prime_0 >= 0 = baseline antigen-driven T-cell expansion rate without immunotherapy.
+   - g_CTLA4 >= 0 = priming expansion boost from systemic anti-CTLA-4 checkpoint blockade h_CTLA4(t,c).
+   - g_IL2_c >= 0 = systemic T-cell expansion boost from cytokine therapy h_IL2(t,c).
+   - eta_dex_T in [0, 1] = suppression of T-cell proliferation by rescue corticosteroids h_dex(t,c).
+
+
+2) Systemic T-Cell Pool ODE dEc/dt:
+   Let L_total_c(t) = Ec(t) + E_CAR_c(t) + E_CAR_mem(t) be the total circulating/lymphoid effector T-cell pool competing for shared homeostatic cytokines (IL-7 / IL-15), and define the homeostatic niche factor:
+   f_niche(t) = max(0, 1 - L_total_c(t) / L_niche_max)
+
+   Define the immunotherapy-modulated systemic priming rate:
+   rho_prime_eff(t) = rho_prime_0 * (1 + g_CTLA4 * h_CTLA4(t,c) + g_IL2_c * h_IL2(t,c))
+                      * (1 - eta_dex_T * h_dex(t,c))
+                      
+   dEc/dt = s_E * (W_marrow(t) / W_marrow0)
+            + rho_prime_eff(t) * Ec(t) * (Ag(t) / (K_ag + Ag(t))) * f_niche(t)
+            - (d_E0 + d_E_chemo(C(t,c))) * Ec(t)
+            - Sum over all active grids i of Influx_i(t)
+            + Sum over all active grids i of Efflux_i(t)
+
+   Where:
+   - Ec(t) >= 0 = total systemic tumor-reactive adaptive T-cell pool in central blood/lymphoid compartment c (units: cells).
+   - s_E >= 0 = baseline healthy production/influx rate of naive/reactive T-cells from lymphoid/marrow organs (units: cells / time).
+   - W_marrow(t) / W_marrow0 = normalized bone-marrow output from the Section 3a Friberg model (using u = lymphocytes if modeled separately, or u = neutrophils as a general myelosuppression proxy; heavy chemo drops W_marrow(t) and slows immune replenishment).
+   - L_niche_max > 0 = shared systemic lymphoid homeostatic carrying capacity (replaces Ec_max; when no CAR-T is given, E_CAR_c = E_CAR_mem = 0 and f_niche reduces identically to max(0, 1 - Ec / L_niche_max).
+   - rho_prime_0 >= 0 = baseline antigen-driven T-cell expansion rate without immunotherapy.
+   - g_CTLA4 >= 0 = priming expansion boost from systemic anti-CTLA-4 checkpoint blockade h_CTLA4(t,c).
+   - g_IL2_c >= 0 = systemic T-cell expansion boost from cytokine therapy h_IL2(t,c).
+   - eta_dex_T in [0, 1] = suppression of T-cell proliferation by rescue corticosteroids h_dex(t,c).
+   - K_ag > 0 = global antigen rate at which T-cell priming reaches half-maximum (units: antigen-weighted cells / time).
+   - Ec_max > 0 = systemic homeostatic carrying capacity for tumor-reactive T-cells (max(0, ...) prevents negative priming if Ec temporarily exceeds Ec_max).
+   - d_E0 > 0 = natural turnover/death rate of circulating T-cells (units: 1 / time).
+   - d_E_chemo(C(t,a)) >= 0 = chemotherapy-induced T-cell death/lymphodepletion rate at concentration vector C(t,a) (evaluated at a = c centrally, or a = i locally in Section 5b), given by the standard additive Hill form:
+     d_E_chemo(C(t,a)) = Sum over q of [ A_E_q * h_E_q(C_q(t,a)) ]  (+ optional 2-way synergy terms)
+     where A_E_q >= 0 is the maximum lymphotoxic kill rate of substance q (0 for non-lymphotoxic substances) and h_E_q is its Hill response.
+   - Influx_i(t), Efflux_i(t) = local T-cell entry into and return from grid i (defined in Section 5b), conserving T-cell counts strictly between blood and tissue.
+     (Large-reservoir simplification: If the tumor mass is tiny relative to the whole-body lymphoid pool so blood depletion into the tumor is negligible, the - Sum Influx_i + Sum Efflux_i terms may be dropped from dEc/dt.)
+
+b) Local Voxel Adaptive T-Cells: Active (E_iA) and Exhausted (E_iX) in Box i:
+
+Inside each fixed Eulerian grid box i, infiltrating adaptive T-cells are split into two continuous sub-populations:
+- E_iA(t) >= 0 = active cytotoxic T-cells capable of killing cancer cells in grid i.
+- E_iX(t) >= 0 = exhausted/dysfunctional T-cells suppressed by chronic tumor contact, hypoxia, or acidosis in grid i.
+
+1) Blood-to-Tissue Infiltration and Return Fluxes (Octree Scale-Invariant):
+   Influx_i(t) = k_inf_i * V_geom_i * exp(-c_ecm_T * phi_ecm_i(t)) * (1 + eta_T * h_lysis(t,i)) * Ec(t)
+   Efflux_i(t) = k_eff_i * E_iA(t)
+
+   Where:
+   - k_inf_i >= 0 = baseline T-cell vascular extravasation rate per unit grid volume (units: 1 / (time * volume); high in well-perfused Nc boxes, low/near 0 in poorly perfused Np cores; scales with V_geom_i so infiltration is invariant under octree splits and merges).
+   - phi_ecm_i(t) = VolECM_i(t) / V_geom_i = local ECM volume fraction from Section 2.2.
+   - c_ecm_T >= 0 = physical ECM barrier hindrance coefficient for T-cell entry (dense collagen blocks T-cell infiltration; MMP degradation lowers phi_ecm_i and opens entry).
+   - h_lysis(t,i) in [0, 1] = Hill response of the Category 3 necrotic lysis / DAMP chemokine field from Section 4c.
+   - eta_T >= 0 = maximum fold-increase in T-cell recruitment triggered by local lysis/DAMP signals.
+   - k_eff_i >= 0 = rate at which active T-cells exit grid i back into circulation/lymphatics (units: 1 / time; set to 0 if local retention dominates).
+
+2) Local T-Cell Exhaustion Rate mu_exh_i(t):
+   For each cancer clone M, let N_iM*(t) = Sum over k in S_cancer with M(k) = M of N_ik(t), and let N_i*(t) = Sum over M of N_iM*(t) be total live cancer cells in grid i. Define the tumor-weighted local immune-evasion level in grid i:
+
+   phi_evade_i(t) = [ Sum over clones M of (p_evade_M * N_iM*(t)) ] / (N_i*(t) + eps_T * V_geom_i)
+
+   mu_exh_i(t) = (mu_exh_0 + mu_tumor_exh * phi_evade_i(t) * (1 - eta_PD1 * h_PD1(t,i)) * (1 - eta_CTLA4_loc * h_CTLA4(t,i)))
+                 * (1 + c_hyp_exh * (1 - h_O2(t,i)) + c_acid_exh * h_acid(t,i))
+
+   Where:
+   - p_evade_M in [0, 1] = natural immune-evasion / checkpoint expression strength of clone M (higher values drive faster T-cell burnout).
+   - eps_T > 0 = tiny scale-invariant cell-density floor (units: cells / volume) preventing division by zero when N_i*(t) = 0 while preserving exact invariance under octree splits and merges.
+   - mu_exh_0 >= 0 = baseline spontaneous exhaustion rate in tissue (units: 1 / time).
+   - mu_tumor_exh >= 0 = maximum tumor-driven T-cell exhaustion rate under chronic contact with immune-evasive cancer cells (units: 1 / time).
+   - c_hyp_exh >= 0 = exhaustion amplification factor under hypoxia (1 - h_O2(t,i)).
+   - c_acid_exh >= 0 = exhaustion amplification factor under Category 3 metabolic acidosis h_acid(t,i) from Section 4b.
+   - eta_PD1 in [0, 1] = maximum blockade of PD-L1/checkpoint-mediated exhaustion by local anti-PD-1/PD-L1 h_PD1(t,i).
+   - eta_CTLA4_loc in [0, 1] = local relief of intratumoral Treg/checkpoint suppression by local anti-CTLA-4 h_CTLA4(t,i) (particularly strong under direct intratumoral anti-CTLA-4 injection).
+   - g_rec_PD1, g_rec_IL2 >= 0 = fold-increase in T-cell reinvigoration from exhausted back to active driven by local anti-PD-1/PD-L1 and local IL-2.
+   - rho_T_loc >= 0 = local IL-2-driven proliferation rate of intratumoral active T-cells (key for intratumoral IL-2 delivery; throttled by local crowding phi_crowd_i and steroids h_dex).
+
+3) Local Voxel T-Cell ODEs:
+   mu_rec_i(t) = mu_rec_0 * (1 + g_rec_PD1 * h_PD1(t,i) + g_rec_IL2 * h_IL2(t,i))
+
+   Prolif_T_i(t) = rho_T_loc * h_IL2(t,i) * phi_crowd_i(t) * (1 - eta_dex_T * h_dex(t,i)) * E_iA(t)
+
+   dE_iA/dt = Influx_i(t) - Efflux_i(t)
+              + Prolif_T_i(t)
+              - mu_exh_i(t) * E_iA(t) + mu_rec_i(t) * E_iX(t)
+              - (d_E_loc0 + d_E_chemo(C(t,i))) * E_iA(t)
+              + T_nbr_flux_iA(t)
+
+   dE_iX/dt = mu_exh_i(t) * E_iA(t) - mu_rec_i(t) * E_iX(t)
+              - (d_EX_loc0 + d_E_chemo(C(t,i))) * E_iX(t)
+              + T_nbr_flux_iX(t)
+
+   Where:
+   - mu_rec_0 >= 0 = baseline natural recovery/reinvigoration rate from exhausted back to active state (units: 1 / time; typically small without immunotherapy).
+   - d_E_loc0, d_EX_loc0 > 0 = natural local death/clearance rates of active and exhausted T-cells inside tissue (units: 1 / time).
+   - d_E_chemo(C(t,i)) = local chemotherapy-induced T-cell death rate evaluated at local grid concentration C(t,i).
+   - T_nbr_flux_iA(t), T_nbr_flux_iX(t) = optional conservative neighbor-to-neighbor T-cell migration and chemotaxis across shared faces Area_ij (set to 0 in a first pass if blood infiltration dominates). When enabled for active T-cells:
+     J_TA_i_to_j(t) = D_T * (Area_ij / d_ij) * exp(-c_ecm_T * phi_ecm_ij(t))
+                      * exp(chi_T * (h_lysis(t,j) - h_lysis(t,i))) * (E_iA(t) / V_geom_i)
+     T_nbr_flux_iA(t) = Sum over j in Nbr_i(t) of [ J_TA_j_to_i(t) - J_TA_i_to_j(t) ]
+     where D_T >= 0 is effective T-cell tissue diffusivity (length^2 / time), phi_ecm_ij is average ECM fraction across face (i,j), and chi_T >= 0 is chemotactic sensitivity toward higher lysis/DAMP signals h_lysis. (Same conservative form with diffusivity D_TX <= D_T and chi_TX = 0 applies to T_nbr_flux_iX.)
+
+
+c) Coupling Local Active T-Cells into PD Death Hazards and Octree AMR:
+
+1) Local Effector-to-Target Ratio and Immune Killing Hazard (PD Layer Update):
+   Define the dimensionless, octree-invariant local active T-cell to cancer-cell ratio in grid i:
+
+   r_i(t) = E_iA(t) / (N_i*(t) + eps_T * V_geom_i)
+
+   Convert r_i(t) into a saturating Hill immune-killing response in [0, 1]:
+
+   h_imm(t,i) = r_i(t)^p_imm / (r_i(t)^p_imm + r50_imm^p_imm)
+
+   For any live cancer cell state k in S_cancer belonging to clone M(k), add the immune-killing hazard directly into the additive part of the Stage 1 Death hazard in grid i:
+
+   l_k_death_imm(t,i) = A_imm * alpha_M(k) * (1 - b_evade * p_evade_M(k)) * h_imm(t,i)
+
+   So total Stage 1 Death hazard for cancer state k in grid i becomes:
+   l_k_death_total(t,i) = l_k_death(t,i) + l_k_death_imm(t,i)
+
+   Endogenous T-cell immune-killing hazard for cancer state k in grid i (with local anti-PD-1/PD-L1 disinhibition):
+   l_k_death_Tcell(t,i) = A_imm * alpha_M(k) * (1 - b_evade * p_evade_M(k) * (1 - eta_PD1 * h_PD1(t,i))) * h_imm(t,i)
+
+   Total Stage 1 Death hazard combining drug/natural death, endogenous T-cell killing, and CAR-T killing (Section 5d):
+   l_k_death_total(t,i) = l_k_death(t,i) + l_k_death_Tcell(t,i) + l_k_death_CAR(t,i)
+
+   Where:
+   - r_i(t) >= 0 = local active effector-to-target ratio in grid i.
+   - r50_imm > 0 = effector-to-target ratio at which immune killing reaches half-maximum.
+   - p_imm > 0 = Hill steepness exponent for ratio-dependent immune killing.
+   - A_imm >= 0 = maximum immune-mediated cell death hazard rate (units: 1 / time).
+   - alpha_M(k) >= 0 = antigenicity of clone M(k).
+   - p_evade_M(k) in [0, 1] = immune-evasion strength of clone M(k), with b_evade in [0, 1] controlling how strongly evasion shields clone M(k) from killing even when active T-cells are present.
+     (Simpler first-pass option: set p_evade_M = 0 and drive exhaustion purely by tumor cell density N_i*(t) / V_geom_i, relying on alpha_M alone for clonal immune escape.)
+   - Normalization note: Replace l_k_death(t,i) with l_k_death_total(t,i) inside BOTH the Stage 1 P(death | k) integral AND the total Stage 1 exit hazard L_k(t,i) used in S_k(t1, t2) so all Stage 1 probabilities still sum strictly to 1. (Immune killing is evaluated quasi-statically using E_iA(t) at the start of [t, t+dt], or continuously from the Step 0 ODE trajectory.)
+   - Death-mode note: In Stage 2 death-mode branching (Section 2.4), immune-mediated killing can either map onto existing apoptotic/lytic modes or carry its own cytotoxic mode with a distinct gamma_k(mode) and w_imm(mode).
+
+2) Physical Volume Accounting (Preventing Double-Counting):
+   Include local T-cells (and continuous macrophages M_i if tracked outside integer N_i) directly inside the cellular physical volume VolCell_i(t) from Section 2.1:
+
+   VolCell_i(t) = (Sum over integer states k of [ N_ik(t) * cellSize_ik(t) ])
+                  + M_i(t) * cellSize_M
+                  + (E_iA(t) + E_iX(t)) * cellSize_T
+                  + (E_CAR_iA(t) + E_CAR_iX(t)) * cellSize_CAR
+
+   Where cellSize_M and cellSize_T are average individual cell volumes of macrophages and T-cells (constant in a first draft, or responsive to osmotic swelling via Section 2.1). Neither M_i nor (E_iA, E_iX) undergo integer Markov transitions or Binomial migration draws.
+   (Note: Continuous immune sub-populations M_i(t), E_iA(t), and E_iX(t) tracked outside the integer Markov state vector are added directly to VolCell_i(t) as specified in Section 5c.2 so their physical space is included in phi_solid_i and V_phys_i without double-counting.)
+
+3) Octree Adaptive Mesh Refinement (Exact Conservation on Split and Merge):
+   - 1-to-8 Split (grid i -> children m = 1..8):
+     Reconstruct non-negative conservation weights using Section 2's slope-limited gradient on densities u = E_A / V_geom and u = E_X / V_geom:
+     E_mA(t) = w_m(E_A / V_geom) * E_iA(t)
+     E_mX(t) = w_m(E_X / V_geom) * E_iX(t)
+     Each child inherits parent intensive parameters k_inf_m = k_inf_i and k_eff_m = k_eff_i.
+     (Exact sum: Sum_{m=1..8} E_mA = E_iA and Sum_{m=1..8} E_mX = E_iX.)
+   - 8-to-1 Merge (siblings m = 1..8 -> parent P):
+     E_PA(t) = Sum_{m=1..8} E_mA(t)
+     E_PX(t) = Sum_{m=1..8} E_mX(t)
+     Parent P averages intensive parameters k_inf_P and k_eff_P across the 8 equal siblings.
+
+d) Living Immunotherapy: Two-Scale CAR-T Cell Module (Systemic IV and Direct Intratumoral Delivery):
+
+Engineered CAR-T cells are tracked as continuous ODE pools parallel to endogenous T-cells (exempt from the integer Markov chain, included in VolCell_i so dense CAR-T infiltration captures clinical swelling / pseudoprogression). They support BOTH systemic IV infusion AND direct intratumoral / locoregional injection.
+
+1) Clonal CAR Target Antigen Expression & Antigen Escape:
+   Assign every cell clone M (cancer clones, and optionally surrounding healthy-margin tissue states if on-target local bystander toxicity is modeled) a CAR target antigen expression level:
+   - alpha_CAR_M in [0, 1]   (for dual-target / tandem CAR-T targeting antigens 1 and 2, set alpha_CAR_M = 1 - (1 - alpha_CAR1_M) * (1 - alpha_CAR2_M)).
+   - Clones mutating to alpha_CAR_M = 0 automatically escape CAR-T killing (antigen-negative relapse).
+
+   Local CAR-target cancer burden in fixed box i:
+   N_CAR_pos_i(t) = Sum over k in S_cancer of [ alpha_CAR_M(k) * N_ik(t) ]
+
+   Global CAR-target cancer burden across the tumor:
+   Ag_CAR_tot(t) = Sum over all active grids i of N_CAR_pos_i(t)
+
+2) Split Administration (Systemic IV vs. Direct Intratumoral Injection):
+   Mirroring Section 1's local drug administration, split total CAR-T delivery rate R_CAR(t) (cells / time) into systemic IV infusion and direct intratumoral injection:
+
+   R_CAR(t) = R_CAR_sys(t) + Sum over active grids i of R_CAR_inj(t,i)
+   R_CAR_inj(t,i) = w_CAR_i * R_CAR_loc(t),   with w_CAR_i >= 0,   Sum over i of w_CAR_i = 1
+
+   - For an intratumoral bolus injection of Dose_CAR cells at time t0:
+     E_CAR_iA(t0+, i) = E_CAR_iA(t0-, i) + w_CAR_i * Dose_CAR
+     (and its carrier liquid volume enters Q_inj_i(t) in Section 2.4).
+   - For a systemic IV bolus of Dose_CAR_sys cells at time t0:
+     E_CAR_c(t0+) = E_CAR_c(t0-) + Dose_CAR_sys.
+   - Control variables for Goals 1 & 2: IV vs. intratumoral route, injection site weights w_CAR_i, split-dose timing, lymphodepleting chemo timing, anti-PD-1 combo, and tocilizumab/steroid rescue.
+
+3) Systemic CAR-T Pools in Central Blood c (Active Effector E_CAR_c and Central Memory E_CAR_mem):
+   Using the shared lymphocyte homeostatic niche factor f_niche(t) = max(0, 1 - (Ec + E_CAR_c + E_CAR_mem) / L_niche_max) from Section 5a (which rises toward 1 after lymphodepleting chemo drops Ec(t)):
+
+   dE_CAR_c/dt = R_CAR_sys(t)
+                 + r_homeo_CAR * f_niche(t) * (1 - eta_dex_CAR * h_dex(t,c)) * E_CAR_c(t)
+                 + r_react * E_CAR_mem(t) * (Ag_CAR_tot(t) / (K_react + Ag_CAR_tot(t)))
+                 - k_to_mem * E_CAR_c(t)
+                 - (d_CAR_c0 + d_CAR_chemo(C(t,c))) * E_CAR_c(t)
+                 - Sum over all active grids i of Influx_CAR_i(t)
+                 + Sum over all active grids i of Efflux_CAR_i(t)
+
+   dE_CAR_mem/dt = k_to_mem * E_CAR_c(t)
+                   + r_homeo_mem * f_niche(t) * (1 - eta_dex_CAR * h_dex(t,c)) * E_CAR_mem(t)
+                   - r_react * E_CAR_mem(t) * (Ag_CAR_tot(t) / (K_react + Ag_CAR_tot(t)))
+                   - (d_mem_0 + d_mem_chemo(C(t,c))) * E_CAR_mem(t)
+
+   Where:
+   - E_CAR_c(t), E_CAR_mem(t) >= 0 = circulating effector and long-lived central memory CAR-T pools in blood/lymphoid space (cells). (Set k_to_mem = 0 if memory CAR-T is omitted in a simpler draft.)
+   - r_homeo_CAR, r_homeo_mem >= 0 = homeostatic cytokine-driven expansion rates in lymphodepleted blood (units: 1 / time).
+   - k_to_mem >= 0 = differentiation rate from circulating effector to memory CAR-T.
+   - r_react >= 0, K_react > 0 = memory CAR-T reactivation rate and antigen half-saturation threshold upon tumor persistence/relapse.
+   - d_CAR_c0, d_mem_0 > 0 = natural turnover rates of circulating effector and memory CAR-T cells.
+   - d_CAR_chemo(C(t,a)), d_mem_chemo(C(t,c)) >= 0 = chemo-induced CAR-T killing (same additive Hill form as d_E_chemo; explains why chemo must precede CAR-T infusion rather than immediately follow it).
+   - eta_dex_CAR in [0, 1] = corticosteroid (q = dex) suppression of CAR-T proliferation (captures clinical trade-off of giving steroids for severe CRS/ICANS).
+
+4) Local Voxel CAR-T Pools in Fixed Octree Box i (Active E_CAR_iA and Exhausted E_CAR_iX):
+   a) Solid-Tumor Physical Barrier & Blood Exchange (Octree Scale-Invariant):
+      f_bar_i(t) = exp(-c_ecm_CAR * phi_ecm_i(t)) * exp(-c_pres_CAR * max(0, P_fluid_i(t) - P_0))
+
+      Influx_CAR_i(t) = k_inf_CAR_i * V_geom_i * f_bar_i(t) * (1 + eta_CAR_inf * h_lysis(t,i)) * E_CAR_c(t)
+      Efflux_CAR_i(t) = k_eff_CAR_i * E_CAR_iA(t)
+
+      Where:
+      - c_ecm_CAR, c_pres_CAR >= 0 = physical exclusion sensitivities to dense ECM (phi_ecm_i) and elevated interstitial fluid pressure (P_fluid_i - P_0). (Direct intratumoral injection R_CAR_inj bypasses this blood-to-tissue entry barrier!)
+      - k_inf_CAR_i >= 0 = baseline vascular CAR-T extravasation rate per unit grid volume (high in Nc, very low in hypoxic Np).
+      - eta_CAR_inf >= 0 = chemokine/lysis recruitment boost via h_lysis(t,i).
+      - k_eff_CAR_i >= 0 = rate at which local CAR-T cells wash back into circulation (allows intratumorally injected CAR-T cells to gradually spill into E_CAR_c(t)).
+
+   b) Local Antigen-Driven CAR-T Proliferation (Scale-Invariant & Crowding-Limited):
+      Prolif_CAR_i(t) = rho_CAR_loc * phi_crowd_i(t) * (1 + g_IL2_CAR * h_IL2(t,i))
+                        * (1 - eta_dex_CAR * h_dex(t,i))
+                        * (N_CAR_pos_i(t) / (K_prolif_CAR * V_geom_i + N_CAR_pos_i(t))) * E_CAR_iA(t)
+
+      Where:
+      - rho_CAR_loc >= 0 = maximum local antigen-driven CAR-T proliferation rate (units: 1 / time; optionally scale by h_O2(t,i) if severe hypoxia halts division).
+      - K_prolif_CAR > 0 = target tumor cell density (cells / volume) for half-maximal local CAR-T expansion (multiplied by V_geom_i for octree invariance).
+      - phi_crowd_i(t) = mechanical contact-inhibition factor from Section 2 so dividing CAR-T cells cannot infinitely overstuff a box.
+      - g_IL2_CAR >= 0 = local IL-2 proliferation boost.
+      (Note on water accounting: Prolif_CAR_i(t) * cellSize_CAR can optionally be included inside mitosisWaterUptakeRate_i(t) in Section 2.3, or treated as biomass accretion.)
+
+   c) Solid-Tumor CAR-T Exhaustion & Anti-PD-1 Reinvigoration:
+      mu_exh_CAR_i(t) = (mu_tonic_CAR
+                         + mu_ag_exh * (N_CAR_pos_i(t) / (K_exh_CAR * V_geom_i + N_CAR_pos_i(t)))
+                         + mu_pdl1_CAR * phi_evade_i(t) * (1 - eta_PD1_CAR * h_PD1(t,i)))
+                        * (1 + c_hyp_CAR * (1 - h_O2(t,i)) + c_acid_CAR * h_acid(t,i))
+
+      mu_rec_CAR_i(t) = mu_rec_CAR0 * (1 + g_rec_PD1_CAR * h_PD1(t,i) + g_rec_IL2_CAR * h_IL2(t,i))
+
+      Where:
+      - mu_tonic_CAR >= 0 = tonic/baseline CAR-T exhaustion rate.
+      - mu_ag_exh >= 0, K_exh_CAR > 0 = chronic antigen-overstimulation exhaustion rate and density constant.
+      - mu_pdl1_CAR >= 0, eta_PD1_CAR in [0, 1] = tumor PD-L1/checkpoint exhaustion rate and blockade by local anti-PD-1/PD-L1 h_PD1(t,i).
+      - c_hyp_CAR, c_acid_CAR >= 0 = hypoxia and acidosis exhaustion amplification factors.
+      - mu_rec_CAR0, g_rec_PD1_CAR, g_rec_IL2_CAR >= 0 = baseline and immunotherapy-boosted CAR-T reinvigoration rates.
+
+   d) Local Voxel CAR-T ODEs:
+      dE_CAR_iA/dt = R_CAR_inj(t,i)
+                     + Influx_CAR_i(t) - Efflux_CAR_i(t)
+                     + Prolif_CAR_i(t)
+                     - mu_exh_CAR_i(t) * E_CAR_iA(t) + mu_rec_CAR_i(t) * E_CAR_iX(t)
+                     - (d_CAR_loc0 + d_CAR_chemo(C(t,i))) * E_CAR_iA(t)
+                     + CAR_nbr_flux_iA(t)
+
+      dE_CAR_iX/dt = mu_exh_CAR_i(t) * E_CAR_iA(t) - mu_rec_CAR_i(t) * E_CAR_iX(t)
+                     - (d_CARX_loc0 + d_CAR_chemo(C(t,i))) * E_CAR_iX(t)
+                     + CAR_nbr_flux_iX(t)
+
+      Where d_CAR_loc0, d_CARX_loc0 > 0 are natural local death/clearance rates, and CAR_nbr_flux_iA(t) is the conservative neighbor-to-neighbor flux across shared faces Area_ij (critical when CAR-T is injected intratumorally so cells spread out of the needle depot):
+
+      J_CAR_i_to_j(t) = (Area_ij / d_ij) * exp(-c_ecm_CAR * phi_ecm_ij(t)) * (E_CAR_iA(t) / V_geom_i)
+                        * [ D_CAR * exp(chi_CAR * (h_lysis(t,j) - h_lysis(t,i)))
+                            + mu_CAR_adv * max(0, P_solid_i(t) - P_solid_j(t)) ]
+                        + rf_CAR * Q_i_to_j * (E_CAR_iA(t) / V_geom_i)
+
+      CAR_nbr_flux_iA(t) = Sum over j in Nbr_i(t) of [ J_CAR_j_to_i(t) - J_CAR_i_to_j(t) ]
+
+      Where:
+      - D_CAR >= 0, chi_CAR >= 0 = active CAR-T tissue motility diffusivity and chemotaxis toward h_lysis.
+      - mu_CAR_adv >= 0 = mechanical solid-pressure advection mobility (pushes dense intratumoral CAR-T boluses into lower-pressure neighbors).
+      - rf_CAR in [0, 1] = passive convective carry factor with outward interstitial injection fluid Q_i_to_j (typically small due to cell size, > 0 during high-pressure intratumoral depot injection).
+      (Same conservative form with D_CARX <= D_CAR, chi_CARX = 0 applies to CAR_nbr_flux_iX.)
+
+5) CAR-T Killing Hazard (Hook into Section 5c & Automatic Epitope Spreading):
+   Local active CAR-T-to-target ratio and saturating Hill killing response in grid i:
+   r_CAR_i(t) = E_CAR_iA(t) / (N_i*(t) + eps_T * V_geom_i)
+   h_CAR(t,i) = r_CAR_i(t)^p_car / (r_CAR_i(t)^p_car + r50_car^p_car)
+
+   Additive Stage 1 Death hazard contributed by CAR-T on cell state k (clone M(k)):
+   l_k_death_CAR(t,i) = A_CAR * alpha_CAR_M(k) * (1 - b_pdl1_CAR * p_evade_M(k) * (1 - eta_PD1_CAR * h_PD1(t,i))) * h_CAR(t,i)
+
+   Where:
+   - r50_car > 0, p_car > 0 = half-maximal effector-to-target ratio and Hill exponent.
+   - A_CAR >= 0 = maximum CAR-T killing hazard rate (units: 1 / time).
+   - b_pdl1_CAR in [0, 1] = suppression of CAR-T killing by tumor checkpoint evasion p_evade_M(k) (blocked by local anti-PD-1/PD-L1 h_PD1(t,i)).
+   - Automatic Epitope Spreading: CAR-T cytotoxic killing generates true death counts delta_D_ik_true(t, mode) and Category 3 lysis signals Prod_lysis(t,i), which automatically activate macrophages M_i(t) and feed secondary tumor antigens into Ag(t) (Section 5a) -- priming endogenous T-cells Ec(t) to attack even CAR-antigen-negative clones!
+   - Local On-Target Bystander Toxicity: If healthy-margin cell states k in S_healthy express alpha_CAR_M(k) > 0, applying the same l_k_death_CAR(t,i) captures local on-target damage to surrounding normal tissue.
+
+6) Octree Split and Merge Conservation for CAR-T Cells:
+   - 1-to-8 Split (grid i -> children m = 1..8):
+     E_CAR_mA(t) = w_m(E_CAR_A / V_geom) * E_CAR_iA(t)
+     E_CAR_mX(t) = w_m(E_CAR_X / V_geom) * E_CAR_iX(t)
+     Children inherit k_inf_CAR_m = k_inf_CAR_i, k_eff_CAR_m = k_eff_CAR_i, and split any active injection weight w_CAR_i proportionally (w_CAR_m = w_CAR_i / 8 unless confined to specific sub-boxes).
+   - 8-to-1 Merge (siblings m = 1..8 -> parent P):
+     E_CAR_PA(t) = Sum_{m=1..8} E_CAR_mA(t)
+     E_CAR_PX(t) = Sum_{m=1..8} E_CAR_mX(t)
+     Parent P averages intensive k_inf_CAR and k_eff_CAR across the 8 siblings and sums w_CAR_P = Sum_m w_CAR_m.  
+
+
+6) Physical Tissue Removal and Local Ablation (Surgery, Cryoablation, Thermal Ablation):
+
+Discrete physical interventions occur at time t_int over a targeted 3D spatial set of Eulerian grid boxes R_int (chosen via imaging coordinates). For any box i in R_int, let f_int_i in [0, 1] be the fraction of box i affected (f_int_i = 1 for interior boxes fully inside the target zone; 0 < f_int_i < 1 for partial boundary boxes straddling the surgical margin or ablation penumbra).
+
+Because our spatial mesh is a fixed Eulerian grid, physical excision (surgery) and in-situ destruction (cryoablation / RFA / microwave) are handled as two distinct impulse operators at t = t_int:
+
+
+a) Case A -- Surgical Resection (Physical Removal of Tissue):
+   Tissue fraction f_int_i is physically cut out of box i at t_int:
+   - Scale down all tissue contents inside box i by (1 - f_int_i):
+     N_ik(t_int+) = Round((1 - f_int_i) * N_ik(t_int-))   (or Binomial(N_ik, 1 - f_int_i) for stochastic residual margin seeding)
+     M_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX, ECMamount_i, VolDead_i, VolOther_i, and A_q(t,i) are each multiplied by (1 - f_int_i).
+   - Handling the excised space (choose based on surgical closure):
+     * Option A1 (Resection Cavity Retained -- default on fixed Eulerian grid):
+       Boxes in R_int remain active in the mesh. Vacated volume dV_excised_i is replaced by surgical/seroma interstitial fluid:
+       VolFluid_i(t_int+) = (1 - f_int_i) * VolFluid_i(t_int-) + (V_geom_i - V_phys_remaining_i)
+       so V_phys_i(t_int+) = V_geom_i and P_fluid_i = P_0 (no unphysical vacuum). Any fully excised well-perfused box (f_int_i = 1, i in Nc) is reclassified to Np (avascular cavity, L_vasc_i -> 0), subtracting its AV_q(i) and A_q(t,i) from central totals AV_q(c) and A_q(t,c) to conserve systemic PK mass. Over subsequent steps, fluid drains and surrounding healthy cells/ECM gradually remodel or fill the cavity.
+     * Option A2 (Sutured / Closed Excision -- removing boxes from mesh):
+       Fully excised boxes (f_int_i = 1) are marked inactive (removed from active calculation), their AV_q(i) and A_q(t,i) are subtracted from c if in Nc, and opposing margin boxes across the sutured seam are reconnected by updating Nbr_i, Area_ij, d_ij, and PK rates k_q.
+   - Residual Margin Hook: Setting small (1 - f_int_i) > 0 on margin boxes (or leaving microscopic tumor cells outside R_int) directly models incomplete (R1) resection and local recurrence.
+
+
+b) Case B -- In-Situ Local Ablation (Cryoablation, RFA, Microwave, HIFU):
+   Tissue is NOT physically removed from the body, so all boxes in R_int stay active. Instead, at t_int, fraction f_int_i of all live cells in box i are killed instantaneously in place:
+   - Forced Cell Kill:
+     For every integer cell state k in box i, let delta_D_ik_ablate = Round(f_int_i * N_ik(t_int-)) (or Binomial(N_ik, f_int_i)) transition directly to Death with mode = ablation_necrosis, updating N_ik(t_int+) = N_ik(t_int-) - delta_D_ik_ablate.
+     Continuous immune pools inside box i (M_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX) are also reduced by factor (1 - f_int_i).
+   - Volume Conservation & Immune Priming (Cryo-Immunology / Abscopal Hook):
+     Feed delta_D_ik_ablate straight into Section 2.4's VolDead_inflow_i and deathWaterReleaseRate_i (with ablation-necrosis fraction gamma_k), into Section 4c's Category 3 Prod_lysis(t,i), and into Section 5a's global antigen signal Ag(t). This automatically captures post-ablation necrotic swelling, macrophage clearance, and systemic T-cell priming from ruptured tumor cells.
+   - Vascular Collapse & Denatured Scaffold:
+     Boxes in the lethal ablation core (f_int_i approx 1) suffer microvascular thrombosis/collapse: reclassify them from Nc to Np (updating AV_q(c) and A_q(t,c)), reduce L_vasc_i and k_inf_i toward 0, and leave ECMamount_i in place as denatured scaffold until cleared/remodeled.
+
+Control Variables (Goals 1 & 2):
+Intervention time t_int, target region R_int (margin width), and modality (surgery vs. cryoablation) enter schedule optimization alongside systemic/intratumoral chemo and immunotherapy (e.g., neoadjuvant chemo before surgery, or cryoablation timed to prime systemic T-cells before checkpoint blockade).
 
 As the treatment continues, we do the following :- 
 1. Run the model and decide on a suitable treatment
