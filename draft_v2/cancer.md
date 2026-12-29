@@ -1,5 +1,5 @@
 # Spatial Stochastic Model of a Solid Tumor Under Treatment
-
+ 
 **Author:** Saptak Bhoumik  
 **Email:** saptakbhoumik.acad@gmail.com
 
@@ -7,7 +7,7 @@
 
 ## Note on Originality
 
-Each individual method used here is not new and not unique. The specific combination of these methods is my own work.
+Each individual method used here is not new and not unique. The specific combination of these methods is my own work. And I hope it does bring something useful to the table.  
 
 ## Disclaimer on Parameter Count
 
@@ -113,13 +113,13 @@ The four main goals of this simulation framework are:
 |  4. DISCRETE PHYSICAL INTERVENTIONS AT SCHEDULED TIMES (Step 20)      |
 |     - Surgery (excision), local ablation, or fractionated radiation   |
 +=======================================================================+
-```
+``` 
 
 ---
 
 ## Biology Primer
 
-This section explains the main biology ideas in simple words for readers with a math, statistics, or engineering background.
+This section explains the main biology ideas in simple words for readers without a biology background. It is not a complete biology textbook, but it should help you understand the model. I do not have a biology background so even for me it is useful
 
 - **Tumor and carcinoma:** A tumor is an abnormal lump of cells that grows when normal growth controls break. A carcinoma is a solid tumor that starts in the lining of an organ (like breast, lung, or colon).
 - **Biopsy:** A small physical sample of tissue removed from the tumor with a needle so a lab can inspect the cells and DNA under a microscope or sequencer.
@@ -169,7 +169,7 @@ This section explains the main biology ideas in simple words for readers with a 
 18. **Endogenous adaptive immune system (T cells):** Dying immunogenic tumor cells release antigens that expand a systemic pool of tumor-reactive T cells in the blood (boosted by macrophages, vaccines, or checkpoint drugs, and suppressed by bone marrow loss or lymphotoxic chemo). T cells enter boxes from blood (blocked by dense ECM, attracted by lysis signals), get exhausted by tumor checkpoints, hypoxia, and acid, and kill tumor cells based on the local T-cell-to-cancer ratio and clone visibility.
 19. **Engineered CAR-T cells:** CAR-T cells can be infused into blood or injected straight into the tumor. They share the blood expansion niche with natural T cells (so pre-CAR-T chemo boosts expansion), form long-lived memory cells, face ECM and fluid-pressure barriers when entering from blood, multiply locally when meeting target-bearing tumor cells, kill target clones, and trigger secondary natural T-cell priming as tumor cells break open.
 20. **Physical interventions (surgery, ablation, radiotherapy):** Discrete physical treatments act as sudden operators at scheduled times. Surgery removes a chosen fraction of tissue in targeted boxes and handles the cavity or stitched margin. Local ablation (freezing or heating) kills cells in place, collapses local blood vessels, and releases necrotic debris and immune signals. Fractionated radiotherapy applies oxygen- and cycle-dependent DNA damage jumps and prompt lethal hits across repeated daily doses, letting healthy cells repair faster between fractions.
-21. **Order of calculations inside one time step:** Every discrete step runs in a strict sequence to prevent circular math: first evolve continuous drug, toxicity, cytokine, and immune ODEs; second compute mechanical and fluid pressures and capped fluid fluxes; third run local cell Markov transitions and update debris, ECM, cell swelling, and fluid volume; fourth move cells between boxes by crawling and pressure pushing and update box volumes; finally apply any scheduled physical interventions and octree split/merge updates.
+21. **Order of calculations inside one time step:** Every discrete step runs in a strict sequence to prevent circular math: first compute mechanical crowding, solid and fluid pressures, and capped fluid fluxes from current box volumes; second evolve the linear drug and substance transport ODEs, followed by the jointly coupled organ toxicity, immune, and CRS ODEs; third run local cell Markov transitions and update debris, ECM, cell swelling, and fluid volume; fourth move cells between boxes by crawling and pressure pushing and update box volumes; finally apply any scheduled physical interventions, octree split/merge updates, and healthy-margin buffer checks.
 
 
 ---
@@ -280,7 +280,7 @@ N_est_cancer_global = V_cell_tumor * (N_biop_cancer / V_cell_biop)
 
 **Estimator 2 (Grid-summed estimator):**
 
-Let `Set_grid_tumor` be the set of grid boxes inside `D_tumor(0)`. For any box `i` directly covered by a biopsy sample, we use the directly measured biopsy counts `N_i,all(0)` and `N_cancer_i(0)`. For any unsampled box `i`, we estimate local counts either by simple density scaling (`V_cell_i0 * (N_biop_all / V_cell_biop)`) as a baseline or by spatial interpolation (Step 4). Summing across all tumor boxes gives:
+Let `Set_grid_tumor` be the set of grid boxes inside `D_tumor(0)`. For any box `i` directly covered by a biopsy sample, we use the directly measured biopsy counts `N_tot_i(0)` and `N_cancer_i(0)`. For any unsampled box `i`, we estimate local counts either by simple density scaling (`V_cell_i0 * (N_biop_all / V_cell_biop)`) as a baseline or by spatial interpolation (Step 4). Summing across all tumor boxes gives:
 
 ```text
 N_est_all_grid    = Sum over i in Set_grid_tumor of N_tot_i(0)
@@ -314,7 +314,11 @@ MRI scans can separate structural fat or dead cores from live tissue, but they c
 
 **5. Tiny example**
 
-Suppose the tumor cellular volume on MRI is `V_cell_tumor = 1000 mm^3`. Biopsies cover `V_cell_biop = 10 mm^3` and contain `N_biop_all = 1,000,000` live cells, of which `N_biop_cancer = 700,000` are cancer cells. Then `N_est_all_global = 1000 * (1,000,000 / 10) = 100,000,000` total live cells and `N_est_cancer_global = 70,000,000` cancer cells.
+Suppose the tumor cellular volume on MRI is `V_cell_tumor = 1000 mm^3`. Biopsies cover `V_cell_biop = 10 mm^3` and contain `N_biop_all = 1,000,000` live cells, of which `N_biop_cancer = 700,000` are cancer cells. Then `N_est_all_global = 1000 * (1,000,000 / 10) = 100,000,000` total live cells and `N_est_cancer_global = 70,000,000` cancer cells. 
+
+**6. On which estimator to use**
+
+Always use estimator 2 (grid-summed) for the simulation because it preserves spatial heterogeneity. Estimator 1 (global scaling) is only used for comparison and error analysis.
 
 ---
 
@@ -352,6 +356,14 @@ Because biopsies only sample a small subset of boxes, we populate every unsample
 (N_tot_i(0), p_init_i) = CoKriging(x_box_i, Img_i, Biop_data)     (black box in this draft)
 
 N_i,s(0) = Round( N_tot_i(0) * p_init_i,s )   for all s in Set_live
+
+Recompute exact integer totals after rounding:
+N_cancer_i(0)  = Sum over s in Set_cancer of N_i,s(0)
+N_healthy_i(0) = Sum over s in Set_healthy of N_i,s(0)
+N_tot_i(0)     = N_cancer_i(0) + N_healthy_i(0)
+
+Initial lagged death counts at t = 0:
+TrueDeath_i,s(0, mode) = 0     for all i, s, and mode
 ```
 
 with compositional constraints enforced so predicted state fractions stay valid in every box:
@@ -499,7 +511,7 @@ e1 in {no_change, damage_change, cycle_change, mat_change, mutation, reproduce, 
 
 The biological rules for each macro-event are:
 - `no_change`: Cell remains in exact state `s` (no state-changing event occurred over `[t1, t2]`).
-- `damage_change`: Same `phase`, `clone`/`lineage`, and `mat`; under small `dt`, at most one damage axis changes by `+1` or `-1` (net damage or repair), so `(dmg_DNA_new, dmg_phys_new) != (dmg_DNA, dmg_phys)`.
+- `damage_change`: Same `phase`, `clone`/`lineage`, and `mat`; under small `dt`, at most one damage axis changes by `+1` or `-1` (net damage or repair. If necessary, you can also do +2,+1,-1,-2 and so on. It all depends on parameter budgeting), so `(dmg_DNA_new, dmg_phys_new) != (dmg_DNA, dmg_phys)`.
 - `cycle_change`: Same `(dmg_DNA, dmg_phys)`, `clone`/`lineage`, and `mat`; moves `phase` along allowed cycle transitions:
   - From `G0`: valid next phases are `{G1, sen}`.
   - From `G1`: valid next phases are `{G0, S, sen}`.
@@ -550,9 +562,9 @@ Splitting one big transition into three conditional stages is exact, not an appr
 | `e1` | Stage 1 macro-event label | `{no_change, damage_change, cycle_change, mat_change, mutation, reproduce, death}` |
 | `e2` | Stage 2 conditional outcome given `(s, e1)` | damage pair, phase, mat, mode, clone, or daughter tuple |
 | `Trans_i(s, s_next)` | Full one-step transition probability from `s` to `s_next` in box `i` | `[0, 1]` |
-| `Prob1_i(e1 | s)` | Stage 1 probability of macro-event `e1` from state `s` in box `i` | `[0, 1]` |
-| `Prob2_i(e2 | s, e1)` | Stage 2 probability of outcome `e2` given `(s, e1)` in box `i` | `[0, 1]` |
-| `Prob3_i(s_next | s, e1, e2)` | Stage 3 probability of final state `s_next` given `(s, e1, e2)` in box `i` | `[0, 1]` |
+| `Prob1_i(e1 \| s)` | Stage 1 probability of macro-event `e1` from state `s` in box `i` | `[0, 1]` |
+| `Prob2_i(e2 \| (s, e1))` | Stage 2 probability of outcome `e2` given `(s, e1)` in box `i` | `[0, 1]` |
+| `Prob3_i(s_next \| (s, e1, e2))` | Stage 3 probability of final state `s_next` given `(s, e1, e2)` in box `i` | `[0, 1]` |
 
 ---
 
@@ -571,19 +583,23 @@ For every modeled substance `q in Set_sub` inside grid box `i` at time `t`, defi
 ```text
 h_q(t, i) = ( C_q(t, i)^hill_q ) / ( C_q(t, i)^hill_q + EC50_q^hill_q )
 ```
+To ensure baseline natural rates `haz0` represent a cell under normal healthy blood conditions with zero drugs:
+- For dynamic substances (`q in Set_sub_dyn`): set `h_ref_q = 0`.
+- For homeostatic and endogenous substances (q in Set_sub_homeo U Set_sub_endo): set `h_ref_q = ( C_homeo_q^hill_q ) / ( C_homeo_q^hill_q + EC50_q^hill_q )`
+  
+  *(Note: when C_homeo_q = 0, such as MMP and lysis, this gives h_ref_q = 0 automatically; when C_homeo_q > 0, such as O2, glucose, and acid, it gives the exact normal blood baseline.)*
 
-To ensure that baseline natural rates `haz0` represent a cell under normal healthy oxygen and nutrients with zero drugs:
-- For homeostatic substances (`q in Set_sub_homeo`, such as oxygen and glucose), let `h_ref_q = C_homeo_q^hill_q / (C_homeo_q^hill_q + EC50_q^hill_q)`.
-- For dynamic drugs/metabolites and endogenous signals (`q in Set_sub_dyn U Set_sub_endo`), set `h_ref_q = 0`.
-
-Define the centered shift `dh_q(t, i)` (for multiplicative modulation) and the non-negative additive drive `h_add_q(t, i)` (zero at healthy drug-free baseline):
+Define the centered shift `dh_q(t, i)` (for multiplicative modulation) and the non-negative additive drive `h_add_q(t, i)` (0 at healthy drug-free baseline):
 
 ```text
 dh_q(t, i) = h_q(t, i) - h_ref_q
 
-h_add_q(t, i) = h_q(t, i)                          if q in Set_sub_dyn U Set_sub_endo
-h_add_q(t, i) = max(0, h_ref_q - h_q(t, i))        if q in Set_sub_homeo   (starvation / hypoxia deficit)
+h_add_q(t, i) = h_q(t, i)                          if q in Set_sub_dyn
+h_add_q(t, i) = max( 0, h_ref_q - h_q(t, i) )      if q in Set_sub_homeo   (hypoxia / starvation deficit)
+h_add_q(t, i) = max( 0, h_q(t, i) - h_ref_q )      if q in Set_sub_endo    (excess above baseline; equals h_q when C_homeo_q = 0)
 ```
+
+*(Blanket Hill notation: Tissue- and immune-specific Hill responses used later -- h_Mac_q, h_u,q, h_E_q, h_CAR_q, h_mem_q -- follow this exact same Hill formula using that tissue or immune class's own EC50 and hill parameters.)*
 
 **b) General Chemical Hazard Rate Formula (Multiplicative + Additive + 2-Way Interactions)**
 
@@ -596,6 +612,8 @@ haz1_chem_i(s, e1, t) =
   + max(0, Sum over q in Set_sub of [ Add_haz(s, e1, q) * h_add_q(t, i) ]
            + Sum over q < r in Set_sub of [ Add_int(s, e1, q, r) * h_add_q(t, i) * h_add_r(t, i) ])
 ```
+
+*(Sign note for Beta_int: Because dh_q < 0 for hypoxia/starvation deficits while dh_r > 0 for drugs, the product dh_q * dh_r is negative for a deficit-drug pair, so the sign of Beta_int must be interpreted accordingly. Alternatively, replace dh_q with -h_add_q inside deficit interaction terms.)*
 
 *(Note: Higher-order 3-way or 4-way interactions follow the same pattern if needed; set interaction terms to `0` for non-interacting substances.)*
 
@@ -655,6 +673,28 @@ Prob2_i(e2 | s, e1) =
     / Prob1_i(e1 | s)
 ```
 
+Special rule for e1 = death (coupling Stage 2 death modes to immune killing):
+
+Let Set_out2_chem(s, death) = {apoptosis, necrosis} be the non-immune biological death modes, with chemical rates rate2_chem_i(s, death, mode, t) summing to R_chem_death(t).
+
+Define normalized chemical mode weights:
+
+```text
+  w2_chem_i(mode | s, t) = rate2_chem_i(s, death, mode, t) / R_chem_death(t)   (0 if R_chem_death = 0)
+```
+
+Set the effective Stage 2 death-mode rates as:
+
+```text
+  rate2_i(s, death, mode, t)         = haz1_chem_i(s, death, t) * w2_chem_i(mode | s, t)   for mode in {apoptosis, necrosis}
+  rate2_i(s, death, immune_lysis, t) = haz_death_Tcell_i(s, t) + haz_death_CAR_i(s, t)
+```
+
+*(Check: These rates sum identically to haz1_i(s, death, t). When no immune cells kill in box i, Prob2_i(immune_lysis | s, death) = 0 strictly.)*
+
+Zero-probability guard (Steps 7e and 7f):
+``Prob2_i(e2 | s, e1)`` is evaluated ONLY when ``Prob1_i(e1 | s) > 0``, and ``Prob3_i(s_next | s, e1, e2)`` is evaluated ONLY when ``Prob1_i(e1 | s) * Prob2_i(e2 | s, e1) > 0``. Whenever ``Prob1_i(e1 | s) = 0`` (e.g., reproduce outside G2M or mutation on Set_healthy), set ``Trans_i(s, s_next) = 0`` directly without dividing by zero.
+
 **f) Stage 3 Decoupled Instantaneous Weights (Only for `mutation` and `reproduce`)**
 
 For `e1 in {mutation, reproduce}` and chosen Stage 2 outcome `e2`, let `Set_out3(s, e1, e2)` be the set of valid final states `s_next`. Define a decoupled positive rate `rate3_i(s, e1, e2, s_next, t)` and normalize at time `t`:
@@ -683,7 +723,13 @@ Trans_i(s, s_next) = Integral from t = t1 to t2 of
 
 **3. Intuition**
 
-The hazard equation splits into two clear biological mechanisms. The multiplicative part (`haz0 * exp(...)`) speeds up or slows down natural processes (such as nutrients boosting division or drugs slowing DNA repair) while staying strictly positive. The additive part (`max(0, Sum Add_haz * h_add + ...)`) adds new parallel pathways that never occur naturally (`haz0 = 0`, such as direct drug-induced membrane rupture). Integrating hazards over `[t1, t2]` means fast drug spikes and wash-outs inside a time step are captured accurately instead of using a single frozen snapshot.
+The hazard equation splits into two clear biological mechanisms. The multiplicative part (`haz0 * exp(...)`) speeds up or slows down natural processes (such as nutrients boosting division or drugs slowing DNA repair) while staying strictly positive. Here `exp(0) = 1` is neutral, so at healthy drug-free conditions the baseline rate `haz0` stays unchanged.
+
+The additive part (`max(0, Sum Add_haz * h_add_q + Sum Add_int * h_add_q * h_add_r)`) adds new parallel pathways that never occur naturally (`haz0 = 0`, such as direct drug-induced membrane rupture). We do NOT wrap this additive part inside a bare `exp(...)`, because `exp(0) = 1` would inject a fake hazard of `1` even when no drug is present. Instead, `h_add_q` is already a saturating Hill curve from `0` to `1`, so `Add_haz * h_add_q` directly follows the standard pharmacology Emax law, where `Add_haz` is the maximum hazard rate of substance `q` at full saturation. In competing-risks math, independent parallel pathways simply add their hazard rates together.
+
+For two drugs acting together, the pairwise term `Add_int * h_add_q * h_add_r` captures synergy (`> 0`) or antagonism (`< 0`), and `max(0, ...)` ensures strong antagonism never creates a negative hazard. This linear pairwise interaction is an empirical modeling choice (for example, one could instead write a smooth multiplicative interaction `Add_haz * h_add_q * exp(Sum G_int * h_add_r)`, which matches the same single-drug Emax law and agrees to first order for small interactions, differing only in how smoothly strong antagonism approaches zero). We use the `max(0, ...)` form here because it is symmetric across drug pairs, uses fewer parameters, and mirrors the pairwise structure of the multiplicative term.
+
+Integrating hazards over `[t1, t2]` means fast drug spikes and wash-outs inside a time step are captured accurately instead of using a single frozen snapshot.
 
 **4. Symbol list for Step 7**
 
@@ -692,7 +738,7 @@ The hazard equation splits into two clear biological mechanisms. The multiplicat
 | `h_q(t, i)` | Saturating Hill response of substance `q` in box `i` at time `t` | `[0, 1]` |
 | `EC50_q` | Half-maximal effective concentration of substance `q` | concentration > 0 |
 | `hill_q` | Hill steepness exponent of substance `q` | > 0 |
-| `h_ref_q` | Physiological baseline Hill response (`0` for drugs/endogenous; normoxic value for homeostatic) | `[0, 1]` |
+| `h_ref_q` | Physiological baseline Hill response (`0` for dynamic and zero-baseline endogenous; physiological baseline for homeostatic and buffered endogenous like acid) | `[0, 1]` |
 | `dh_q(t, i)` | Centered Hill shift `h_q(t, i) - h_ref_q` for multiplicative modulation | `[-1, 1]` |
 | `h_add_q(t, i)` | Non-negative additive drive (0 at healthy drug-free baseline) | `[0, 1]` |
 | `haz0(s, e1)` | Baseline natural hazard rate of event `e1` from state `s` under healthy conditions | `>= 0` (1 / time) |
@@ -812,8 +858,6 @@ Running a random number generator for every cell in a 10-billion-cell tumor is i
 
 Suppose box `i` starts with `N_i,s(t1) = 100` cells in a dividing `G2M` state `s`, with probabilities `Trans_i(s, s) = 0.50` (no change), `Trans_i(s, (s_G1, s_G1)) = 0.30` (normal division into two `G1` daughters), and `Trans_i(s, (death, apoptosis)) = 0.20`. Instead of 100 separate draws, we run one `Multinomial(100, (0.50, 0.30, 0.20))` draw, yielding for example `(52, 28, 20)`. Then `52` stay in `s`, `DivParent_i,s = 28`, `TrueDeath_i,s(apoptosis) = 20`, and `Birth_i,s_G1 = 2 * 28 = 56` new `G1` daughters enter state `s_G1`.
 
-
-
 ---
 
 ### Step 9: Drug and Substance Transport (PK)
@@ -848,37 +892,34 @@ C_q(t, comp)   = Amt_q(t, comp) / AV_q(comp)
 
 **Geometry link and conservation constraints (between clinical scans):**
 
-For each fixed grid box `i`, apparent volume scales with fixed box volume `V_geom_i`, and neighbor transfer rate `k_diff_q(i, j)` for `j in Nbr_i(t)` uses the harmonic mean tissue diffusivity `D_eff_q_ij`:
+For each fixed grid box `i`, apparent volume scales with fixed box volume `V_geom_i`. We separate box-to-box shared-face diffusion (`k_diff_q(i, j)` for `j in Nbr_i(t)`, using harmonic mean diffusivity `D_eff_q_ij`) from direct capillary blood-to-box exchange (`k_vasc_q(i)`):
 
 ```text
-AV_q(i)      = K_part_q(i) * V_geom_i
-D_eff_q_ij   = ( 2 * D_eff_q_i * D_eff_q_j ) / ( D_eff_q_i + D_eff_q_j )
+AV_q(i)        = K_part_q(i) * V_geom_i
+D_eff_q_ij     = ( 2 * D_eff_q_i * D_eff_q_j ) / ( D_eff_q_i + D_eff_q_j )
 k_diff_q(i, j) = ( D_eff_q_ij * Area_ij / d_ij ) / AV_q(i)     for j in Nbr_i(t)
 k_diff_q(i, j) = 0                                             if j is not in Nbr_i(t)
+
+k_vasc_q(i)    = direct capillary blood-to-box exchange rate constant for substance q in box i
+                 (1 / time, >= 0; high in well-perfused Set_Nc boxes, low or near 0 in poorly
+                 perfused Set_Np boxes; intensive parameter, unchanged on split and averaged on merge)
 ```
 
 *(Optional dynamic extension: if a substance distributes strictly inside changing fluid/cell spaces between scans, `AV_q(i, t) = VolFluid_i(t) + lam_cell_q * VolCell_i(t) + lam_ecm_q * VolECM_i(t)` may be used; whenever `AV_q(i, t)` changes, always hold `Amt_q(t, i)` fixed and recompute `C_q(t, i) = Amt_q(t, i) / AV_q(i, t)` so zero mass is created or lost.)*
 
-Because `D_eff_q_ij = D_eff_q_ji` and `Area_ij = Area_ji`, diffusion equilibrium (**detailed balance**) holds identically across all neighbor pairs, even where a coarse box borders a finely split box:
+Because `D_eff_q_ij = D_eff_q_ji` and `Area_ij = Area_ji`, diffusion equilibrium (**detailed balance**) holds identically across all neighbor pairs, even where a coarse box borders a finely split box (and similarly for direct blood exchange between `p_body` or box `i` and `c`):
 
 ```text
 k_diff_q(i, j) * AV_q(i) = D_eff_q_ij * Area_ij / d_ij = k_diff_q(j, i) * AV_q(j)
 ```
 
-Similarly, for well-perfused boxes in `Set_Nc` (excluding any box temporarily inside an intratumoral injection set `Set_loc_q` from Step 10):
+For well-perfused boxes in `Set_Nc` (excluding any box temporarily inside an intratumoral injection set `Set_loc_q` from Step 10):
 
 ```text
 C_q(t, i)  = C_q(t, c) = C_q(t, c_non)                          for all i in Set_Nc \ Set_loc_q
 AV_q(c)    = AV_q(c_non) + Sum over i in Set_Nc \ Set_loc_q of AV_q(i)
 Amt_q(t,c) = Amt_q(t, c_non) + Sum over i in Set_Nc \ Set_loc_q of Amt_q(t, i)
 k_diff_q(comp1, comp2) = 0                                      if comp1, comp2 in Set_Sc \ Set_loc_q
-```
-
-To guarantee exact **central-to-peripheral mass conservation** for every `a in Set_Sp`:
-
-```text
-k_diff_q(c, a) * AV_q(c) = k_diff_q(c_non, a) * AV_q(c_non)
-                           + Sum over i in Set_Nc \ Set_loc_q of [ k_diff_q(i, a) * AV_q(i) ]
 ```
 
 **Optional convective solute transport (interstitial fluid drug drag):**
@@ -903,32 +944,43 @@ Includes chemotherapy drugs, active/toxic systemic metabolites, monoclonal antib
 
 *(Note on bulky protein immunotherapies: Large monoclonal antibodies such as `anti_PD1`, `anti_CTLA4`, and `toci` (~150 kDa) naturally take lower effective tissue diffusivity `D_eff_q_i` and lower convective sieving factors `rf_vasc_q`, `rf_q` than small-molecule chemotherapy drugs, automatically capturing slower antibody penetration into high-pressure tumor cores.)*
 
-Central ODE (including organ-dependent clearance `k_elim_q(t)` from Step 15, hepatic metabolite inflow `MetabIn_q(t)` from Step 17, local injection washout from Step 10, and exact opposite convective return across `Set_Np U Set_loc_q`):
+The three mass-conserving ODEs for Category 1 substances are:
 
 ```text
+1) Non-tumor peripheral body (a = p_body):
+dAmt_q(t, p_body) / dt =
+  - k_diff_q(p_body, c) * ( Amt_q(t, p_body) - C_q(t, c) * AV_q(p_body) )
+  - ( k_decay_q + k_bind_q(p_body) ) * Amt_q(t, p_body)
+
+2) Any tumor or margin box running its own local ODE: a in (Set_Np U Set_loc_q)
+   (Set R_q_inj(t, a) = 0 if a is not in Set_loc_q; for any neighbor j in Set_Nc \ Set_loc_q,
+    substitute Amt_q(t, j) = C_q(t, c) * AV_q(j) and C_q(t, j) = C_q(t, c)):
+dAmt_q(t, a) / dt =
+    R_q_inj(t, a)
+  + Sum over j in Nbr_a(t) of [ k_diff_q(j, a) * Amt_q(t, j) - k_diff_q(a, j) * Amt_q(t, a) ]
+  - k_vasc_q(a) * ( Amt_q(t, a) - C_q(t, c) * AV_q(a) )
+  - ( k_decay_q + k_bind_q(a) ) * Amt_q(t, a)
+  + Conv_nbr_q(t, a)
+  + Conv_vl_q(t, a)
+
+3) Central pool c (representing c_non U (Set_Nc \ Set_loc_q), including organ-dependent clearance
+   k_elim_q(t) from Step 15, hepatic metabolite inflow MetabIn_q(t) from Step 17, and exact
+   opposite capillary, face-diffusion, and convective return across Set_Np U Set_loc_q):
 dAmt_q(t, c) / dt =
     R_q_sys(t)
   + MetabIn_q(t)
   - k_elim_q(t) * Amt_q(t, c)
-  + Sum over a in Set_Sp \ Set_loc_q of [ k_diff_q(a, c) * Amt_q(t, a) - k_diff_q(c, a) * Amt_q(t, c) ]
-  + Sum over i in Set_loc_q of [ k_diff_q(i, c) * ( Amt_q(t, i) - C_q(t, c) * AV_q(i) ) ]
+  + k_diff_q(p_body, c) * ( Amt_q(t, p_body) - C_q(t, c) * AV_q(p_body) )
+  + Sum over a in (Set_Np U Set_loc_q) of [ k_vasc_q(a) * ( Amt_q(t, a) - C_q(t, c) * AV_q(a) ) ]
   + Sum over a in (Set_Np U Set_loc_q) of
-      [ rf_q * Sum over j in (Nbr_a intersect (Set_Nc \ Set_loc_q)) of ( Q_fl_a_to_j * C_q(t, a) - Q_fl_j_to_a * C_q(t, c) ) ]
+      Sum over j in (Nbr_a(t) intersect (Set_Nc \ Set_loc_q)) of
+        [ k_diff_q(a, j) * Amt_q(t, a) - k_diff_q(j, a) * C_q(t, c) * AV_q(j) ]
+  + Sum over a in (Set_Np U Set_loc_q) of
+      [ rf_q * Sum over j in (Nbr_a(t) intersect (Set_Nc \ Set_loc_q)) of
+          ( Q_fl_a_to_j * C_q(t, a) - Q_fl_j_to_a * C_q(t, c) ) ]
   + Sum over a in (Set_Np U Set_loc_q) of
       [ rf_vasc_q * ( beta_fl_a * Q_vasc_out_a * C_q(t, a) - Q_vasc_in_a * C_q(t, c) )
         + rf_q * Q_lymph_eff_a * C_q(t, a) ]
-```
-
-Peripheral ODE for each `a in Set_Sp \ Set_loc_q` (with `Conv_nbr_q = Conv_vl_q = 0` for whole-body `a = p_body`; for grid boxes `a in Set_Np \ Set_loc_q`, any neighbor `j in Set_Nc \ Set_loc_q` uses `C_q(t, j) = C_q(t, c)`):
-
-```text
-dAmt_q(t, a) / dt =
-    Sum over comp in (Set_comp \ {a, c}) of [ k_diff_q(comp, a) * Amt_q(t, comp) ]
-  - Sum over comp in (Set_Sp \ {a}) of [ k_diff_q(a, comp) * Amt_q(t, a) ]
-  - k_diff_q(a, c) * Amt_q(t, a)
-  - k_bind_q(a) * Amt_q(t, a)
-  + Conv_nbr_q(t, a)
-  + Conv_vl_q(t, a)
 ```
 
 *(Note on `k_bind_q(a)`: local cellular binding/consumption in poorly perfused boxes is updated once per discrete time step as a linear function of local cell counts plus a small tissue baseline intercept, and held quasi-static over `[t, t + dt]`. At high concentrations or for receptor-saturating antibodies (target-mediated drug disposition, TMDD), `-k_bind_q(a) * Amt_q(t, a)` is a low-concentration linear approximation of Michaelis-Menten uptake `-Vmax_bind_q(a) * C_q(t, a) / (Km_bind_q + C_q(t, a))`.)*
@@ -941,7 +993,7 @@ C_q(t, comp)   = C_homeo_q                  for all comp in Set_Sc
 Amt_q(t, comp) = C_homeo_q * AV_q(comp)     for all comp in Set_Sc
 ```
 
-For poorly perfused boxes `a in Set_Np`, solve the exact same peripheral ODE `dAmt_q(t, a) / dt` as Category 1 using the clamped `Set_Sc` concentrations as the steady supply boundary.
+For poorly perfused boxes `a in Set_Np`, solve Equation (2) above with `R_q_inj(t, a) = 0`, `k_decay_q = 0`, and `C_q(t, c) = C_homeo_q` as the steady supply boundary.
 
 **Category 3: Endogenous / tumor-produced substances (`q in Set_sub_endo`)**
 Includes MMP enzymes (`MMP`), metabolic acid (`acid`), necrotic lysis/SASP signal (`lysis`), and locally activated short-lived prodrug metabolites (Step 17). Clamp systemic blood concentration to baseline `C_homeo_q` (`0` for `MMP` and `lysis`, `> 0` for buffered `acid`), and solve the local ODE across ALL active grid boxes `i in Set_grid_active(t)` (both `Set_Nc` and `Set_Np`):
@@ -950,13 +1002,13 @@ Includes MMP enzymes (`MMP`), metabolic acid (`acid`), necrotic lysis/SASP signa
 dAmt_q(t, i) / dt =
     Prod_q(t, i)
   + Sum over j in Nbr_i(t) of [ k_diff_q(j, i) * Amt_q(t, j) - k_diff_q(i, j) * Amt_q(t, i) ]
-  - k_diff_q(i, c) * ( Amt_q(t, i) - C_homeo_q * AV_q(i) )
+  - k_vasc_q(i) * ( Amt_q(t, i) - C_homeo_q * AV_q(i) )
   - ( k_decay_q + k_bind_q(i) ) * Amt_q(t, i)
   + Conv_nbr_q(t, i)
   + Conv_vl_q(t, i)
 ```
 
-*(Quasi-static perfusion note: Between clinical MRI/CT scans, the classification `(Set_Nc, Set_Np)`, partition coefficients `K_part_q(i)`, and diffusivities `D_eff_q_i` are held piecewise-constant and recalibrated when new imaging arrives.)*
+*(Quasi-static perfusion note: Between clinical MRI/CT scans, the classification `(Set_Nc, Set_Np)`, partition coefficients `K_part_q(i)`, capillary exchange rates `k_vasc_q(i)`, and diffusivities `D_eff_q_i` are held piecewise-constant and recalibrated when new imaging arrives.)*
 
 **3. Intuition**
 
@@ -976,7 +1028,8 @@ Splitting tumor boxes into well-perfused (`Set_Nc`) and poorly perfused (`Set_Np
 | `K_part_q(i)` | Tissue-to-plasma partition coefficient of substance `q` in box `i` | `> 0` |
 | `D_eff_q_i`, `D_eff_q_ij` | Effective diffusivity of substance `q` in box `i`, and harmonic mean across face `(i, j)` | length^2 / time `> 0` |
 | `Area_ij`, `d_ij` | Shared face area and center-to-center distance between neighbor boxes `i` and `j` | area `> 0`, length `> 0` |
-| `k_diff_q(comp1, comp2)` | First-order diffusive transfer rate constant from `comp1` to `comp2` | `>= 0` (1 / time) |
+| `k_diff_q(comp1, comp2)` | First-order shared-face diffusive transfer rate constant (and `p_body <-> c` rate) | `>= 0` (1 / time) |
+| `k_vasc_q(i)` | Local capillary blood-to-box exchange rate constant of substance `q` in box `i` | `>= 0` (1 / time) |
 | `k_elim_q(t)` | Time-dependent systemic elimination rate of dynamic substance `q` from `c` (Step 15) | `> 0` (1 / time) |
 | `k_bind_q(comp)` | Local cellular binding/consumption rate constant of substance `q` | `>= 0` (1 / time) |
 | `k_decay_q` | Natural chemical/enzymatic inactivation rate constant of substance `q` | `>= 0` (1 / time) |
@@ -1015,7 +1068,7 @@ Define `Set_loc_q` as the set of **local-ODE grids** for substance `q`: every bo
 dAmt_q(t, i) / dt =
     R_q_inj(t, i)
   + Sum over j in Nbr_i(t) of [ k_diff_q(j, i) * Amt_q(t, j) - k_diff_q(i, j) * Amt_q(t, i) ]
-  - k_diff_q(i, c) * ( Amt_q(t, i) - C_q(t, c) * AV_q(i) )
+  - k_vasc_q(i) * ( Amt_q(t, i) - C_q(t, c) * AV_q(i) )
   - ( k_decay_q + k_bind_q(i) ) * Amt_q(t, i)
   + Conv_nbr_q(t, i)
   + Conv_vl_q(t, i)
@@ -1023,7 +1076,7 @@ dAmt_q(t, i) / dt =
 
 For exact mass conservation:
 1. Any box `i in (Set_loc_q intersect Set_Nc)` has its apparent volume `AV_q(i)` temporarily subtracted from `AV_q(c)` (and its amount from `Amt_q(t, c)`) upon entering `Set_loc_q`, and added back when `|C_q(t, i) - C_q(t, c)| <= tol_loc_q` and `i` leaves `Set_loc_q`.
-2. The exact opposite blood-washout term `+ Sum over i in Set_loc_q of k_diff_q(i, c) * (Amt_q(t, i) - C_q(t, c) * AV_q(i))` enters `dAmt_q(t, c) / dt` in Step 9.
+2. The exact opposite blood-washout term `+ Sum over i in Set_loc_q of k_vasc_q(i) * (Amt_q(t, i) - C_q(t, c) * AV_q(i))` enters `dAmt_q(t, c) / dt` in Step 9.
 3. Any physical liquid volume injected with the drug enters Step 13 as an external fluid inflow `Q_inj_i(t) = w_inj_q,i * R_vol_inj(t)`.
 
 **3. Intuition**
@@ -1093,7 +1146,7 @@ Prod_MMP(t, i) = ( Sum over s in Set_live of [ p_mmp_s * N_i,s(t) ] ) + p_mmp_Ma
 h_MMP(t, i)    = ( C_MMP(t, i)^hill_MMP ) / ( EC50_MMP^hill_MMP + C_MMP(t, i)^hill_MMP )
 
 ECMdegCoeff_i(t) = ( k_deg_0 + k_deg_max * h_MMP(t, i) )
-                 * exp( Sum over q in Set_sub with q != MMP of [ beta_deg_q * h_q(t, i) ] )
+                 * exp( Sum over q in Set_sub with q != MMP of [ beta_deg_q * dh_q(t, i) ] )
 ```
 
 Holding `ECMsynth_i` and `ECMdegCoeff_i` quasi-static over `[t, t + dt]` yields an exact non-negative exponential update:
@@ -1284,6 +1337,8 @@ p_mig_i,s(t)   = 1 - exp( -tau_mig_i,s(t) )
 p_mig_ij,s(t)  = [ Integral from u = t to t + dt of ( r_mig_ij,s(u) * exp( -Integral from v = t to u of R_mig_i,s(v) dv ) ) du ]
                  / p_mig_i,s(t)
 ```
+
+Zero-rate guard: If tau_mig_i,s(t) = 0 (equivalently R_mig_i,s(t) = 0), set p_mig_i,s(t) = 0 and F_mig_out_i,s(t) = 0 directly without evaluating p_mig_ij,s(t).
 
 Under the quasi-static simplification (holding `r_mig_ij,s(t)` constant over small `dt`), this simplifies directly to:
 
@@ -1496,13 +1551,18 @@ Geometry & Intensive Parameters:
   (unless the needle track is confined to specific sub-boxes, while keeping Sum_m w_inj_q,m = w_inj_q,i and Sum_m w_CAR_m = w_CAR_i).
 
   V_geom_m = V_geom_i / 8,   VolFluid_min_m = VolFluid_min_i / 8,   AV_q(m) = AV_q(i) / 8
-  Inherit Set_Nc / Set_Np, Set_loc_q membership, K_part_q, D_eff_q, L_vasc, L_lymph, s_Mac,
+  Inherit Set_Nc / Set_Np, Set_loc_q membership, K_part_q, k_vasc_q, D_eff_q, L_vasc, L_lymph, s_Mac,
   k_auto, kappa_fl_0, phi_max, k_inf, k_eff, k_inf_CAR, k_eff_CAR.
 
 Integer Cell Counts (exact integer conservation):
   For each s in Set_live with N_i,s > 0:
     ( N_1,s, N_2,s, ..., N_8,s ) ~ Multinomial( N_i,s, ( w_split_1(N_s/V_geom), ..., w_split_8(N_s/V_geom) ) )
     cellSize_m,s = cellSize_i,s
+
+  Lagged True Death Counts (for next step's Prod_lysis and Ag_tot):
+  For each s in Set_live and mode with TrueDeath_i,s(t, mode) > 0:
+    ( TrueDeath_1,s(t, mode), ..., TrueDeath_8,s(t, mode) ) ~
+        Multinomial( TrueDeath_i,s(t, mode), ( w_split_1(TrueDeath/V_geom), ..., w_split_8(TrueDeath/V_geom) ) )
 
 Continuous Immune Pools & Tissue Volumes (exact conservation):
   Mac_m      = w_split_m(Mac / V_geom)      * Mac_i
@@ -1548,6 +1608,8 @@ Integer Cells & Volume-Conserving Cell Sizes:
   N_P,s(t) = Sum_{m=1..8} N_m,s(t)
   If N_P,s(t) > 0:  cellSize_P,s(t) = [ Sum_{m=1..8} ( N_m,s(t) * cellSize_m,s(t) ) ] / N_P,s(t)
   If N_P,s(t) = 0:  cellSize_P,s(t) = ( 1 / 8 ) * Sum_{m=1..8} cellSize_m,s(t)
+  Lagged True Death Counts:
+    TrueDeath_P,s(t, mode) = Sum_{m=1..8} TrueDeath_m,s(t, mode)
 
 Continuous Immune Pools & Tissue Volumes:
   Mac_P      = Sum_{m=1..8} Mac_m          (same sum for E_PA, E_PX, E_CAR_PA, E_CAR_PX)
@@ -1597,10 +1659,10 @@ This step tracks drug and immunotherapy harm to healthy body organs across two c
 For each fast-renewing healthy tissue or blood lineage `u in {neutrophils, platelets, RBCs, lymphocytes, GI_mucosa, oral_mucosa}`, we track proliferating stem cells `Stem_u(t)`, `m_tr_u` maturation stages `Tr_u,1(t), ..., Tr_u,m_tr_u(t)`, and mature functional cells `W_u(t)`:
 
 ```text
-E_inhib_u(t) = min( 1,
+E_inhib_u(t) = min( 1, max( 0,
     Sum over q in Set_sub_dyn of [ Emax_in_u,q * h_u,q(C_q(t, comp_u)) ]
   + Sum over q < r in Set_sub_dyn of [ Emax_in_int_u,q,r * h_u,q(C_q(t, comp_u)) * h_u,r(C_r(t, comp_u)) ]
-  + E_crs_u * h_CRS_eff(t) )
+  + E_crs_u * h_CRS_eff(t) ) )
 
 E_kill_u(t)  = max( 0,
     Sum over q in Set_sub_dyn of [ Emax_kl_u,q * h_u,q(C_q(t, comp_u)) ]
@@ -1887,7 +1949,7 @@ phi_evade_i(t) = [ Sum over clone in Set_clones of ( p_evade(clone) * N_i,clone(
 
 mu_exh_i(t) = ( mu_exh_0 + mu_tumor_exh * phi_evade_i(t)
                 * ( 1 - eta_PD1 * h_PD1(t, i) ) * ( 1 - eta_CTLA4_loc * h_CTLA4(t, i) ) )
-            * ( 1 + c_hyp_exh * ( 1 - h_O2(t, i) ) + c_acid_exh * h_acid(t, i) )
+            * ( 1 + c_hyp_exh * ( 1 - h_O2(t, i) ) + c_acid_exh * h_add_acid(t, i) )
 
 mu_rec_i(t) = mu_rec_0 * ( 1 + g_rec_PD1 * h_PD1(t, i) + g_rec_IL2 * h_IL2(t, i) )
 
@@ -2033,7 +2095,7 @@ Prolif_CAR_i(t) = rho_CAR_loc * phi_crowd_imm_i(t) * ( 1 + g_IL2_CAR * h_IL2(t, 
 mu_exh_CAR_i(t) = ( mu_tonic_CAR
                     + mu_ag_exh * ( N_CAR_pos_i(t) / (K_exh_CAR * V_geom_i + N_CAR_pos_i(t)) )
                     + mu_pdl1_CAR * phi_evade_i(t) * ( 1 - eta_PD1_CAR * h_PD1(t, i) ) )
-                * ( 1 + c_hyp_CAR * ( 1 - h_O2(t, i) ) + c_acid_CAR * h_acid(t, i) )
+                * ( 1 + c_hyp_CAR * ( 1 - h_O2(t, i) ) + c_acid_CAR * h_add_acid(t, i) )
 
 mu_rec_CAR_i(t) = mu_rec_CAR0 * ( 1 + g_rec_PD1_CAR * h_PD1(t, i) + g_rec_IL2_CAR * h_IL2(t, i) )
 ```
@@ -2072,7 +2134,8 @@ dE_CAR_iX / dt = mu_exh_CAR_i(t) * E_CAR_iA(t) - mu_rec_CAR_i(t) * E_CAR_iX(t)
 For any live state `s` (cancer `clone(s)` or healthy `lineage(s)` if local on-target expression `alpha_CAR(lineage) > 0`):
 
 ```text
-r_CAR_i(t) = E_CAR_iA(t) / ( N_cancer_i(t) + eps_T * V_geom_i )
+N_CAR_target_all_i(t) = N_cancer_i(t) + Sum over s in Set_healthy with alpha_CAR(s) > 0 of N_i,s(t)
+r_CAR_i(t) = E_CAR_iA(t) / ( N_CAR_target_all_i(t) + eps_T * V_geom_i )
 h_CAR(t, i) = ( r_CAR_i(t)^p_car ) / ( r_CAR_i(t)^p_car + r50_car^p_car )
 
 haz_death_CAR_i(s, t) = A_CAR * alpha_CAR(s)
@@ -2129,11 +2192,16 @@ Handle the vacated physical space using one of two surgical closure options:
 - **Option A1 (Resection cavity retained, default):** Keep boxes active and fill vacated space with seroma/surgical fluid so `V_phys_i(t_int+) = V_geom_i` and `P_fluid_i = P_0`:
 
 ```text
-VolFluid_i(t_int+) = ( 1 - f_int_i ) * VolFluid_i(t_int-) + ( V_geom_i - V_phys_remaining_i )
+V_phys_remaining_i = ( 1 - f_int_i ) * V_phys_i(t_int-).
+VolFluid_i(t_int+) = max(VolFluid_min_i, ( 1 - f_int_i ) * VolFluid_i(t_int-) + max( 0, V_geom_i - V_phys_remaining_i))
 ```
 
-Reclassify fully excised well-perfused boxes (`f_int_i = 1`, `i in Set_Nc`) to `Set_Np` (`L_vasc_i -> 0`), subtracting their `AV_q(i)` and `Amt_q(t_int-, i)` from `AV_q(c)` and `Amt_q(t_int-, c)` to conserve systemic drug mass.
+Recompute `V_phys_i(t_int+)`. For any box i in Set_Nc \ Set_loc_q, subtract the excised drug amount `f_int_i * Amt_q(t_int-, i)` from `Amt_q(t_int-, c)` to conserve systemic mass. If fully excised (`f_int_i = 1`), also reclassify i from Set_Nc to Set_Np (`L_vasc_i -> 0`) and subtract `AV_q(i)` from `AV_q(c)`.
+
+
 - **Option A2 (Sutured / closed excision):** Mark fully excised boxes (`f_int_i = 1`) inactive, subtract their `AV_q(i)` and `Amt_q` from `c` if in `Set_Nc`, and reconnect opposing margin boxes across the stitched seam by updating `Nbr_i`, `Area_ij`, `d_ij`, and `k_diff_q`.
+
+*(Octree merge note: Deleting boxes breaks complete 8-sibling groups touching the stitched seam; lock any incomplete sibling group adjacent to the seam against 8-to-1 merges in Step 14.)*
 
 **b) Case B: In-situ local ablation (cryoablation, RFA, microwave, HIFU) at time `t_int`**
 
@@ -2147,6 +2215,10 @@ For every i in Set_int and s in Set_live:
 ```
 
 Feed `TrueDeath_ablate_i,s` with `mode = ablation_necrosis` into `VolDead_inflow_i`, `deathWaterRate_i` (Step 11), `Prod_lysis` (Step 17c), and `Ag_tot` (Step 18a). In lethal core boxes (`f_int_i` near `1`), reclassify `Set_Nc -> Set_Np` (updating `AV_q(c)` and `Amt_q(t, c)`), drop `L_vasc_i` and `k_inf_i` toward `0` (vascular collapse), and leave `ECMamt_i` in place as denatured scaffold.
+
+Immediate post-intervention updates at t_int+:
+- Add `TrueDeath_ablate_i,s` into `TrueDeath_i,s(t + dt, mode)` so the next step's `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) include these intervention deaths.
+- Immediately add `VolDead_inflow_i` to `VolDead_i` and `deathWaterRate_i * dt` to `VolFluid_i`, then recompute `VolCell_i` and `V_phys_i`.
 
 **c) Case C: Fractionated radiotherapy at scheduled fraction times `t_rad`**
 
@@ -2186,6 +2258,7 @@ p_jump_i,s(jump_max) = 1 - Sum over jump_r = 0 to (jump_max - 1) of p_jump_i,s(j
 
 ( J_rad_i,s,0, ..., J_rad_i,s,jump_max ) ~ Multinomial( N_i,s_surv, ( p_jump_i,s(0), ..., p_jump_i,s(jump_max) ) )
 ```
+*(Compute count-weighted `cellSize_i,s_jump` simultaneously from pre-radiation `cellSize_i,s(t_rad-)` across all source states `s` jumping into `s_jump`, including cells staying at `jump_r = 0`, so update order cannot bias cell volumes.)*
 
 Move each `J_rad_i,s,jump_r` immediately into state `s_jump` with `dmg_DNA(s_jump) = dmg_DNA(s) + jump_r` (keeping `dmg_phys`, `phase`, `clone`/`lineage`, `mat` unchanged; update `cellSize_i,s_jump` by count-weighted average if cell sizes differ). Feed `TrueDeath_rad_i,s` with `mode = rad_death` into Steps 11, 17c, and 18a. Standard fractionated doses (~1.8 to 2.5 Gy) keep vessels open (`Set_Nc` stays intact, enabling reoxygenation and immune entry; optional vascular injury applies only for ultra-high single-fraction SBRT > 8 to 10 Gy).
 
@@ -2202,6 +2275,9 @@ For each slow organ org receiving equivalent beam dose d_rad_org >= 0:
 For each Friberg tissue u intersected by beam dose d_rad_u >= 0:
   Stem_u(t_rad+)     = Stem_u(t_rad-) * exp( -( alpha_rad_u * d_rad_u + beta_rad_u * d_rad_u^2 ) )
 ```
+Immediate post-intervention updates at t_rad+:
+- Add `TrueDeath_rad_i,s` into `TrueDeath_i,s(t + dt, mode)` so the next step's `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) include these intervention deaths.
+- Immediately add `VolDead_inflow_i` to `VolDead_i` and `deathWaterRate_i * dt` to `VolFluid_i`, then recompute `VolCell_i` and `V_phys_i`.
 
 **3. Intuition**
 
@@ -2232,26 +2308,25 @@ This step locks the exact execution sequence inside one discrete step `[t, t + d
 ```text
 EXECUTION ORDER FOR ONE STEP [t, t + dt]:
 
-Step 0 (Continuous PK, Systemic Toxicity, CRS, and Immune ODEs):
-  1. Using start-of-step organ damage Dmg_org(t), live counts N_i,s(t), oxygen h_O2(t, i),
-     and the previous step's TrueDeath_i,s(t, mode):
-     - Update quasi-static k_elim_q(t), k_bind_q(i), and Category 3 production rates
-       (Prod_MMP, Prod_acid, Prod_lysis, local prodrug Prod_q) plus global Ag_tot(t).
-     - Use the most recent fluid fluxes Q_fl_i_to_j, Q_vasc_eff_i, Q_lymph_eff_i (held quasi-static).
-  2. Integrate PK ODEs (Steps 9, 10, 17) and systemic toxicity ODEs (Friberg Step 15a,
-     Dmg_org Step 15b) over [t, t + dt] to obtain C_q(u, i) for u in [t, t + dt].
-  3. Integrate continuous immune ODEs (Mac_i Step 11, E_c/E_iA/E_iX Step 18,
-     E_CAR_c/E_CAR_mem/E_CAR_iA/E_CAR_iX Step 19) and systemic CRS ODE C_CRS(u, c) (Step 16)
-     over [t, t + dt].
-
-Step 1 (Mechanical Pressures and Conservative Fluid Fluxes at time t):
-  1. Using volumes at time t, compute phi_solid_i(t), phi_crowd_i(s, t), phi_crowd_imm_i(t),
+Step 0 (Mechanical Pressures, Crowding, and Conservative Fluid Fluxes at time t):
+  1. Using known volumes at time t, compute phi_solid_i(t), phi_crowd_i(s, t), phi_crowd_imm_i(t),
      P_solid_i(t) (Step 12), and P_fluid_i(t) (Step 13).
   2. Compute raw Starling/lymphatic/Darcy fluxes, apply symmetric outflow limiter beta_fl_i,
-     add external injection carrier fluid Q_inj_i(t), and obtain netFluidEx_i(t) (Step 13).
+     add external injection carrier fluid Q_inj_i(t), and obtain netFluidEx_i(t) and
+     Q_fl_i_to_j, Q_vasc_eff_i, Q_lymph_eff_i (Step 13).
+
+Step 1 (Continuous PK, Systemic Toxicity, Immune, and CRS ODEs over [t, t + dt]):
+  1a. Linear PK ODEs: Using start-of-step Dmg_org(t), N_i,s(t), h_O2(t, i), previous step's
+      TrueDeath_i,s(t, mode), and the fresh Step 0 fluid fluxes (held quasi-static):
+      - Update k_elim_q(t), k_bind_q(i), Prod_q(t, i) (MMP, acid, lysis, local prodrug), and Ag_tot(t).
+      - Integrate the linear PK ODEs (Steps 9, 10, 17) over [t, t + dt] to obtain C_q(u, i).
+  1b. Jointly Coupled Toxicity, Immune, and CRS ODEs: Driven by C_q(u, i) from Step 1a and
+      Step 0 crowding/pressures/fluxes, integrate the coupled continuous ODE system
+      (Stem_u, Tr_u, W_u, Dmg_org, Mac_i, E_c, E_iA, E_iX, E_CAR_c, E_CAR_mem, E_CAR_iA, E_CAR_iX, C_CRS)
+      jointly over [t, t + dt] (Steps 11, 15, 16, 18, 19).
 
 Step 2 (Local Markov Cell Fate and Physical Volume Updates):
-  1. Using C_q(u, i) on [t, t + dt], phi_crowd_i(s, t), and Step 0 immune trajectories,
+  1. Using C_q(u, i) on [t, t + dt], phi_crowd_i(s, t), and Step 1b immune trajectories,
      compute Stage 1/2/3 transition probabilities Trans_i(s, s_next) (Steps 6 and 7).
   2. Draw Multinomial transition counts Count_i(s, :) to obtain N_i,s_local(t + dt),
      Birth_i,s, DivParent_i,s, and TrueDeath_i,s(t + dt, mode) (Step 8).
@@ -2279,7 +2354,7 @@ Step 5 (Adaptive Octree Grid Maintenance and Margin Buffer Check):
 
 **3. Intuition**
 
-In a coupled biological system, almost everything affects everything else: drug levels change cell deaths, cell deaths change lysis signals and debris volume, debris volume changes fluid pressure, and fluid pressure changes drug drag. Fixing this strict causal sequence (with lagged death counts feeding Step 0 production rates and quasi-static fluid fluxes feeding PK) breaks every circular loop cleanly, keeps the PK ODEs linear inside each step, and preserves exact mass, volume, and integer cell conservation at every tick of the clock.
+In a coupled biological system, almost everything affects everything else: drug levels change cell deaths, cell deaths change lysis signals and debris volume, debris volume changes fluid pressure, and fluid pressure changes drug drag. Fixing this strict causal sequence (with lagged death counts feeding Step 1a production rates and quasi-static fluid fluxes feeding PK) breaks every circular loop cleanly, keeps the PK ODEs linear inside each step, and preserves exact mass, volume, and integer cell conservation at every tick of the clock.
 
 **4. Symbol list for Step 21**
 
@@ -2525,6 +2600,8 @@ Every symbol below has ONE unique meaning across the entire document. Symbols ar
 | `k_clear_CRS`, `k_clear_i(t)`, `k_phag_i(t)` | Blood CRS clearance, total debris clearance, and phagocytic clearance rates | `>= 0` (1 / time) |
 | `k_decay_q`, `k_deg_0`, `k_deg_max` | Natural substance decay rate, baseline ECM turnover, and max MMP degradation rate | `>= 0` (1 / time) |
 | `k_diff_q(comp1, comp2)` | First-order diffusive PK transfer rate constant from `comp1` to `comp2` | `>= 0` (1 / time) |
+| `k_vasc_q(i)` | Direct capillary blood-to-box exchange rate constant for substance `q` in box `i` | `>= 0` (1 / time) |
+| `N_CAR_target_all_i(t)` | Total cancer plus CAR-target-expressing healthy cells in box `i` (denominator of `r_CAR_i`) | integer `>= 0` |
 | `k_eff_CAR_i`, `k_eff_i`, `k_inf_CAR_i`, `k_inf_i` | Local CAR-T and T-cell tissue exit rates (1/time) and blood entry rates (1/(time*vol)) | `>= 0` |
 | `k_elim_q(t)`, `k_elim_q0`, `k_elim_q_min` | Effective, healthy-baseline, and positive floor central elimination rates of `q` | `> 0` (1 / time) |
 | `k_rep_org`, `k_to_mem` | Slow organ natural repair rate and effector-to-memory CAR-T differentiation rate | `>= 0` (1 / time) |
