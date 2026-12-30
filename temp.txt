@@ -1,0 +1,127 @@
+
+### Step 20: Physical Interventions (Surgery, Ablation, and Radiotherapy)
+
+**1. What this step does**
+
+This step applies discrete, scheduled physical interventions at specific times: cutting tissue out (surgery), destroying tissue in place (cryoablation / thermal ablation), or delivering fractionated ionizing radiation (radiotherapy).
+
+**2. The equations**
+
+**a) Case A: Surgical resection at time `t_int`**
+
+Target a 3D set of boxes `Set_int` with affected fraction `f_int_i in [0, 1]` (`1` inside resection zone, `0 < f_int_i < 1` along surgical margins for R0/R1 resection):
+
+```text
+For every i in Set_int:
+  N_i,s(t_int+) ~ Binomial( N_i,s(t_int-), 1 - f_int_i )    (or Round( (1 - f_int_i) * N_i,s(t_int-) ))
+  Scale Mac_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX, ECMamt_i, VolDead_i, VolOther_i, Amt_q(t_int-, i) by (1 - f_int_i).
+```
+
+Handle the vacated physical space using one of two surgical closure options:
+- **Option A1 (Resection cavity retained, default):** Keep boxes active and fill vacated space with seroma/surgical fluid so `V_phys_i(t_int+) = V_geom_i` and `P_fluid_i = P_0`:
+
+```text
+V_phys_remaining_i = ( 1 - f_int_i ) * V_phys_i(t_int-).
+VolFluid_i(t_int+) = max(VolFluid_min_i, ( 1 - f_int_i ) * VolFluid_i(t_int-) + max( 0, V_geom_i - V_phys_remaining_i))
+```
+
+Recompute `V_phys_i(t_int+)`. For any box i in Set_Nc \ Set_loc_q, subtract the excised drug amount `f_int_i * Amt_q(t_int-, i)` from `Amt_q(t_int-, c)` to conserve systemic mass. If fully excised (`f_int_i = 1`), also reclassify i from Set_Nc to Set_Np (`L_vasc_i -> 0`) and subtract `AV_q(i)` from `AV_q(c)`.
+
+
+- **Option A2 (Sutured / closed excision):** Mark fully excised boxes (`f_int_i = 1`) inactive, subtract their `AV_q(i)` and `Amt_q` from `c` if in `Set_Nc`, and reconnect opposing margin boxes across the stitched seam by updating `Nbr_i`, `Area_ij`, `d_ij`, and `k_diff_q`.
+
+*(Octree merge note: Deleting boxes breaks complete 8-sibling groups touching the stitched seam; lock any incomplete sibling group adjacent to the seam against 8-to-1 merges in Step 14.)*
+
+**b) Case B: In-situ local ablation (cryoablation, RFA, microwave, HIFU) at time `t_int`**
+
+Boxes in `Set_int` stay active; fraction `f_int_i` of live cells are killed in place:
+
+```text
+For every i in Set_int and s in Set_live:
+  TrueDeath_ablate_i,s ~ Binomial( N_i,s(t_int-), f_int_i )   (or Round( f_int_i * N_i,s(t_int-) ))
+  N_i,s(t_int+)        = N_i,s(t_int-) - TrueDeath_ablate_i,s
+  Scale Mac_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX by (1 - f_int_i).
+```
+
+Feed `TrueDeath_ablate_i,s` with `mode = ablation_necrosis` into `VolDead_inflow_i`, `deathWaterRate_i` (Step 11), `Prod_lysis` (Step 17c), and `Ag_tot` (Step 18a). In lethal core boxes (`f_int_i` near `1`), reclassify `Set_Nc -> Set_Np` (updating `AV_q(c)` and `Amt_q(t, c)`), drop `L_vasc_i` and `k_inf_i` toward `0` (vascular collapse), and leave `ECMamt_i` in place as denatured scaffold.
+
+Immediate post-intervention updates at t_int+:
+- Add `TrueDeath_ablate_i,s` into `TrueDeath_i,s(t + dt, mode)` so the next step's `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) include these intervention deaths.
+- Immediately add `VolDead_inflow_i` to `VolDead_i` and `deathWaterRate_i * dt` to `VolFluid_i`, then recompute `VolCell_i` and `V_phys_i`.
+
+**c) Case C: Fractionated radiotherapy at scheduled fraction times `t_rad`**
+
+Given a 3D voxel radiation dose map `d_rad_i >= 0` (in Gy) across active tumor and healthy-margin boxes `i`:
+
+*1) Oxygen Enhancement Ratio (OER) and state-specific effective biological dose:*
+
+```text
+OER_factor_i(t_rad) = ( 1 + (OER_max - 1) * h_O2(t_rad, i) ) / OER_max
+d_eff_i,s           = d_rad_i * OER_factor_i(t_rad) * s_rad(s)
+```
+
+where `OER_max` is typically `2.5` to `3.0` (hypoxic `Set_Np` cores are 2.5 to 3x more radioresistant), and `s_rad(s) > 0` captures phase, clone, and maturity sensitivity (highest in `G2M`, lowest in `S` and radioresistant/stem-like states).
+
+*2) Prompt irreparable lethal hit (Linear-Quadratic term):*
+
+*(Calibration note: `alpha_rad(s)` and `beta_rad(s)` govern ONLY prompt, irreparable cell death at `t_rad`. Delayed clonogenic death via mitotic catastrophe and apoptosis is resolved afterward by the Markov chain following the `dmg_DNA` jump in part 3 below, so prompt LQ parameters and delayed Markov parameters must be calibrated jointly to avoid double-counting total radiation kill.)*
+
+```text
+p_lethal_i,s      = 1 - exp( -( alpha_rad(s) * d_eff_i,s + beta_rad(s) * d_eff_i,s^2 ) )
+TrueDeath_rad_i,s ~ Binomial( N_i,s(t_rad-), p_lethal_i,s )
+N_i,s_surv        = N_i,s(t_rad-) - TrueDeath_rad_i,s
+```
+
+*3) Sub-lethal upward `dmg_DNA` jump for surviving cells:*
+
+```text
+mu_dna_i,s = lam_dna1(s) * d_eff_i,s + lam_dna2(s) * d_eff_i,s^2
+jump_max   = max_DNA - dmg_DNA(s)
+```
+
+If `jump_max = 0`, all `N_i,s_surv` remain at `max_DNA`. If `jump_max > 0`, compute normalized truncated-Poisson jump probabilities for `jump_r = 0, 1, ..., jump_max`:
+
+```text
+p_jump_i,s(jump_r)   = exp( -mu_dna_i,s ) * ( mu_dna_i,s^jump_r / jump_r! )   for jump_r = 0, ..., jump_max - 1
+p_jump_i,s(jump_max) = 1 - Sum over jump_r = 0 to (jump_max - 1) of p_jump_i,s(jump_r)
+
+( J_rad_i,s,0, ..., J_rad_i,s,jump_max ) ~ Multinomial( N_i,s_surv, ( p_jump_i,s(0), ..., p_jump_i,s(jump_max) ) )
+```
+*(Compute count-weighted `cellSize_i,s_jump` simultaneously from pre-radiation `cellSize_i,s(t_rad-)` across all source states `s` jumping into `s_jump`, including cells staying at `jump_r = 0`, so update order cannot bias cell volumes.)*
+
+Move each `J_rad_i,s,jump_r` immediately into state `s_jump` with `dmg_DNA(s_jump) = dmg_DNA(s) + jump_r` (keeping `dmg_phys`, `phase`, `clone`/`lineage`, `mat` unchanged; update `cellSize_i,s_jump` by count-weighted average if cell sizes differ). Feed `TrueDeath_rad_i,s` with `mode = rad_death` into Steps 11, 17c, and 18a. Standard fractionated doses (~1.8 to 2.5 Gy) keep vessels open (`Set_Nc` stays intact, enabling reoxygenation and immune entry; optional vascular injury applies only for ultra-high single-fraction SBRT > 8 to 10 Gy).
+
+*4) Continuous immune pools and Organ-at-Risk (OAR) radiation impulses:*
+
+```text
+For each local immune pool Pool_i in {Mac_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX} in box i:
+  d_eff_i,Pool       = d_rad_i * OER_factor_i(t_rad)
+  Pool_i(t_rad+)     = Pool_i(t_rad-) * exp( -( alpha_rad_Pool * d_eff_i,Pool + beta_rad_Pool * d_eff_i,Pool^2 ) )
+
+For each slow organ org receiving equivalent beam dose d_rad_org >= 0:
+  Dmg_org(t_rad+)    = Dmg_org(t_rad-) + kap_rad_org * ( alpha_rad_org * d_rad_org + beta_rad_org * d_rad_org^2 )
+
+For each Friberg tissue u intersected by beam dose d_rad_u >= 0:
+  Stem_u(t_rad+)     = Stem_u(t_rad-) * exp( -( alpha_rad_u * d_rad_u + beta_rad_u * d_rad_u^2 ) )
+```
+Immediate post-intervention updates at t_rad+:
+- Add `TrueDeath_rad_i,s` into `TrueDeath_i,s(t + dt, mode)` so the next step's `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) include these intervention deaths.
+- Immediately add `VolDead_inflow_i` to `VolDead_i` and `deathWaterRate_i * dt` to `VolFluid_i`, then recompute `VolCell_i` and `V_phys_i`.
+
+**3. Intuition**
+
+Surgery physically removes tissue (leaving either a fluid-filled cavity or a stitched seam and possible microscopic leftover margin cells). Ablation kills cells in place and collapses vessels, flooding the area with dead debris and immune alarms. Radiotherapy works completely differently: it mainly breaks DNA (`dmg_DNA`), hits oxygenated `G2M` cells much harder than hypoxic `S`-phase cells, and relies on repeated small daily doses so healthy margin cells can repair `dmg_DNA` faster between fractions while killing the outer rim lets oxygen penetrate deeper into the core (reoxygenation).
+
+**4. Symbol list for Step 20**
+
+| Symbol | Meaning | Unit or Range |
+| :--- | :--- | :--- |
+| `t_int`, `t_rad`, `Set_int`, `f_int_i` | Scheduled surgery/ablation time, radiation fraction time, targeted box set, affected fraction | time, time, box set, `[0, 1]` |
+| `TrueDeath_ablate_i,s`, `TrueDeath_rad_i,s` | Integer cell deaths caused instantaneously by ablation or prompt radiation hit | integer `>= 0` |
+| `d_rad_i`, `d_rad_org`, `d_rad_u` | Radiation dose delivered at `t_rad` to box `i`, slow organ `org`, and Friberg tissue `u` | Gy `>= 0` |
+| `OER_max`, `OER_factor_i`, `s_rad(s)`, `d_eff_i,s` | Max oxygen enhancement ratio, local OER factor, state radiosensitivity, effective dose | `> 1`, `(0, 1]`, `> 0`, Gy `>= 0` |
+| `alpha_rad(s)`, `beta_rad(s)`, `p_lethal_i,s`, `N_i,s_surv` | Linear-Quadratic prompt lethal parameters, prompt kill probability, surviving cell count | 1/Gy, 1/Gy^2, `[0, 1]`, integer `>= 0` |
+| `lam_dna1(s)`, `lam_dna2(s)`, `mu_dna_i,s`, `jump_r`, `jump_max`, `p_jump_i,s`, `J_rad_i,s,jump_r` | Sub-lethal DNA-break rates, expected jumps, jump size/headroom, truncated-Poisson probs, jumping cell counts | `>= 0`, integer `>= 0`, `[0, 1]`, integer `>= 0` |
+| `alpha_rad_Pool`, `beta_rad_Pool`, `kap_rad_org`, `alpha_rad_org`, `beta_rad_org`, `alpha_rad_u`, `beta_rad_u` | Linear-Quadratic radiation sensitivity parameters for immune pools, slow organs, and Friberg stem cells | `>= 0` |
+
+---
