@@ -46,20 +46,20 @@ This model has a very large number of parameters. I know this. I accept this ris
   - [Step 20: Physical Interventions (Surgery, Ablation, and Radiotherapy)](#step-20-physical-interventions-surgery-ablation-and-radiotherapy)
   - [Step 21: Order of Calculations Inside One Time Step](#step-21-order-of-calculations-inside-one-time-step)
 - [Equation-by-Equation Intuition](#equation-by-equation-intuition)
-  - [Intution for Step 7: Hazard Rates and Single-Step Transition Probabilities](#intution-for-step-7-hazard-rates-and-single-step-transition-probabilities)
-  - [Intution for Step 8: Fast Cell Counting with Multinomial Draws](#intution-for-step-8-fast-cell-counting-with-multinomial-draws)
-  - [Intution for Step 9: Drug and Substance Transport (PK)](#intution-for-step-9-drug-and-substance-transport-pk)
-  - [Intution for Step 10: Direct Intratumoral Injection](#intution-for-step-10-direct-intratumoral-injection)
-  - [Intution for Step 11: Tissue Volume Bookkeeping, Cell Swelling, and Debris Clearance](#intution-for-step-11-tissue-volume-bookkeeping-cell-swelling-and-debris-clearance)
-  - [Intution for Step 12: Mechanical Crowding, Solid Pressure, and Cell Migration](#intution-for-step-12-mechanical-crowding-solid-pressure-and-cell-migration)
-  - [Intution for Step 13: Interstitial Fluid Pressure, Fluid Exchange, and Flux Limiter](#intution-for-step-13-interstitial-fluid-pressure-fluid-exchange-and-flux-limiter)
-  - [Intution for Step 14: Adaptive 3D Grid (Octree Split and Merge)](#intution-for-step-14-adaptive-3d-grid-octree-split-and-merge)
-  - [Intution for Step 15: Systemic Organ Toxicity and Clearance Feedback](#intution-for-step-15-systemic-organ-toxicity-and-clearance-feedback)
-  - [Intution for Step 16: Cytokine Release Syndrome (CRS) and Rescue Drugs](#intution-for-step-16-cytokine-release-syndrome-crs-and-rescue-drugs)
-  - [Intution for Step 17: Active Drug Metabolites and Cellular Byproducts](#intution-for-step-17-active-drug-metabolites-and-cellular-byproducts)
-  - [Intution for Step 18: Endogenous Adaptive Immune System (T Cells)](#intution-for-step-18-endogenous-adaptive-immune-system-t-cells)
-  - [Intution for Step 19: Engineered CAR-T Cells](#intution-for-step-19-engineered-car-t-cells)
-  - [Intution for Step 20: Physical Interventions (Surgery, Ablation, and Radiotherapy)](#intution-for-step-20-physical-interventions-surgery-ablation-and-radiotherapy)
+  - [Intuition for Step 7: Hazard Rates and Single-Step Transition Probabilities](#intuition-for-step-7-hazard-rates-and-single-step-transition-probabilities)
+  - [Intuition for Step 8: Fast Cell Counting with Multinomial Draws](#intuition-for-step-8-fast-cell-counting-with-multinomial-draws)
+  - [Intuition for Step 9: Drug and Substance Transport (PK)](#intuition-for-step-9-drug-and-substance-transport-pk)
+  - [Intuition for Step 10: Direct Intratumoral Injection](#intuition-for-step-10-direct-intratumoral-injection)
+  - [Intuition for Step 11: Tissue Volume Bookkeeping, Cell Swelling, and Debris Clearance](#intuition-for-step-11-tissue-volume-bookkeeping-cell-swelling-and-debris-clearance)
+  - [Intuition for Step 12: Mechanical Crowding, Solid Pressure, and Cell Migration](#intuition-for-step-12-mechanical-crowding-solid-pressure-and-cell-migration)
+  - [Intuition for Step 13: Interstitial Fluid Pressure, Fluid Exchange, and Flux Limiter](#intuition-for-step-13-interstitial-fluid-pressure-fluid-exchange-and-flux-limiter)
+  - [Intuition for Step 14: Adaptive 3D Grid (Octree Split and Merge)](#intuition-for-step-14-adaptive-3d-grid-octree-split-and-merge)
+  - [Intuition for Step 15: Systemic Organ Toxicity and Clearance Feedback](#intuition-for-step-15-systemic-organ-toxicity-and-clearance-feedback)
+  - [Intuition for Step 16: Cytokine Release Syndrome (CRS) and Rescue Drugs](#intuition-for-step-16-cytokine-release-syndrome-crs-and-rescue-drugs)
+  - [Intuition for Step 17: Active Drug Metabolites and Cellular Byproducts](#intuition-for-step-17-active-drug-metabolites-and-cellular-byproducts)
+  - [Intuition for Step 18: Endogenous Adaptive Immune System (T Cells)](#intuition-for-step-18-endogenous-adaptive-immune-system-t-cells)
+  - [Intuition for Step 19: Engineered CAR-T Cells](#intuition-for-step-19-engineered-car-t-cells)
+  - [Intuition for Step 20: Physical Interventions (Surgery, Ablation, and Radiotherapy)](#intuition-for-step-20-physical-interventions-surgery-ablation-and-radiotherapy)
 - [Parameter Overview](#parameter-overview)
 - [What Is Not Finished Yet (Planned Work)](#what-is-not-finished-yet-planned-work)
 - [Known Limits and Simplifications](#known-limits-and-simplifications)
@@ -862,7 +862,7 @@ N_i,s_local(t2) = N_i,s(t1) + Birth_i,s(t2) - Death_out_i,s(t2) + In_i,s(t2) - O
 
 Running a random number generator for every cell in a 10-billion-cell tumor is impossible. Grouping identical cells in a box into one Multinomial draw per state gives the EXACT same probability distribution in a tiny fraction of a second, whether a box has 5 cells or 5 million cells. Keeping `TrueDeath_i,s(t2, mode)` strictly separate from `DivParent_i,s(t2)` ensures that a dividing parent is never mistaken for a dead cell that creates necrotic debris or triggers immune alarms.
 
-*[See term-by-term equation intuition ->](#intution-for-step-8-fast-cell-counting-with-multinomial-draws)*
+*[See term-by-term equation intuition ->](#intuition-for-step-8-fast-cell-counting-with-multinomial-draws)*
 
 **4. Symbol list for Step 8**
 
@@ -1046,16 +1046,25 @@ Splitting tumor boxes into well-perfused (`Set_Nc`) and poorly perfused (`Set_Np
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `c`, `c_non`, `p_body` | Central blood+well-perfused pool, non-tumor central pool, non-tumor peripheral body | compartment labels |
-| `Set_Nc`, `Set_Np` | Well-perfused and poorly perfused active grid box sets | subsets of `Set_grid_active(t)` |
-| `Set_Sc`, `Set_Sp`, `Set_comp` | Combined central set, peripheral set, and all PK compartments | finite sets |
-| `Set_sub_dyn`, `Set_sub_homeo`, `Set_sub_endo` | Category 1 (dynamic), Category 2 (homeostatic), Category 3 (tumor-produced) substance sets | partition of `Set_sub` |
+| `c` | Central blood and well-perfused tumor pool | compartment label |
+| `c_non` | Non-tumor central pool | compartment label |
+| `p_body` | Non-tumor peripheral body | compartment label |
+| `Set_Nc` | Set of well-perfused active grid boxes | subset of `Set_grid_active(t)` |
+| `Set_Np` | Set of poorly perfused active grid boxes | subset of `Set_grid_active(t)` |
+| `Set_Sc` | Combined central compartment set (`{c, c_non} U Set_Nc`) | finite set |
+| `Set_Sp` | Combined peripheral compartment set (`{p_body} U Set_Np`) | finite set |
+| `Set_comp` | Set of all PK compartments | finite set |
+| `Set_sub_dyn` | Set of Category 1 (dynamic) substances | partition of `Set_sub` |
+| `Set_sub_homeo` | Set of Category 2 (homeostatic) substances | partition of `Set_sub` |
+| `Set_sub_endo` | Set of Category 3 (tumor-produced) substances | partition of `Set_sub` |
 | `Amt_q(t, comp)` | Total amount (moles or mass) of substance `q` in compartment `comp` | `>= 0` |
 | `C_q(t, comp)` | Concentration of substance `q` in compartment `comp` (`Amt_q / AV_q`) | `>= 0` |
 | `AV_q(comp)` | Apparent volume of distribution of substance `q` in `comp` | volume `> 0` |
 | `K_part_q(i)` | Tissue-to-plasma partition coefficient of substance `q` in box `i` | `> 0` |
-| `D_eff_q_i`, `D_eff_q_ij` | Effective diffusivity of substance `q` in box `i`, and harmonic mean across face `(i, j)` | length^2 / time `> 0` |
-| `Area_ij`, `d_ij` | Shared face area and center-to-center distance between neighbor boxes `i` and `j` | area `> 0`, length `> 0` |
+| `D_eff_q_i` | Effective diffusivity of substance `q` in box `i` | length^2 / time `> 0` |
+| `D_eff_q_ij` | Harmonic-mean effective diffusivity of substance `q` across face `(i, j)` | length^2 / time `> 0` |
+| `Area_ij` | Shared face area between neighbor boxes `i` and `j` | area `> 0` |
+| `d_ij` | Center-to-center distance between neighbor boxes `i` and `j` | length `> 0` |
 | `k_diff_q(comp1, comp2)` | First-order shared-face diffusive transfer rate constant (and `p_body <-> c` rate) | `>= 0` (1 / time) |
 | `k_vasc_q(i)` | Local capillary blood-to-box exchange rate constant of substance `q` in box `i` | `>= 0` (1 / time) |
 | `k_elim_q(t)` | Time-dependent systemic elimination rate of dynamic substance `q` from `c` (Step 15) | `> 0` (1 / time) |
@@ -1064,8 +1073,10 @@ Splitting tumor boxes into well-perfused (`Set_Nc`) and poorly perfused (`Set_Np
 | `C_homeo_q` | Clamped physiological blood concentration of Category 2 or Category 3 substance `q` | `>= 0` |
 | `Prod_q(t, i)` | Local production/release rate of Category 3 substance `q` inside box `i` | `>= 0` (amount / time) |
 | `R_q_sys(t)` | Systemic IV administration rate of substance `q` into blood `c` | `>= 0` (amount / time) |
-| `rf_q`, `rf_vasc_q` | Interstitial tissue and transvascular convective sieving factors for substance `q` | `[0, 1]` |
-| `Conv_nbr_q`, `Conv_vl_q` | Upwind neighbor and vascular/lymphatic convective solute fluxes into box `i` | amount / time |
+| `rf_q` | Interstitial tissue convective sieving factor for substance `q` | `[0, 1]` |
+| `rf_vasc_q` | Transvascular capillary convective sieving factor for substance `q` | `[0, 1]` |
+| `Conv_nbr_q(t, i)` | Upwind neighbor-to-neighbor convective solute flux of `q` into box `i` | amount / time |
+| `Conv_vl_q(t, i)` | Upwind transvascular and lymphatic convective solute flux of `q` into box `i` | amount / time |
 
 ---
 
@@ -1117,7 +1128,8 @@ If we injected drug into a well-perfused box (`Set_Nc`) without suspending the u
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `R_q(t)`, `R_q_loc(t)` | Total administration rate and total local intratumoral injection rate of `q` | `>= 0` (amount / time) |
+| `R_q(t)` | Total administration rate of `q` | `>= 0` (amount / time) |
+| `R_q_loc(t)` | Total local intratumoral injection rate of `q` | `>= 0` (amount / time) |
 | `R_q_inj(t, i)` | Rate of substance `q` injected directly into box `i` | `>= 0` (amount / time) |
 | `w_inj_q,i` | Spatial depot spread weight of injected substance `q` into box `i` | `[0, 1]`, sums to 1 |
 | `Dose_q` | Total amount of substance `q` delivered in an instantaneous local bolus | `>= 0` |
@@ -1288,21 +1300,57 @@ A tumor does not change size only because cell numbers go up or down. Swelling c
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `VolCell_i`, `VolECM_i`, `VolFluid_i`, `VolDead_i`, `VolOther_i` | Mutually exclusive physical volumes of live cells, hydrated ECM, free fluid, dead debris, and other acellular space in box `i` | volume `>= 0` |
-| `cellSize_i,s(t)`, `baseCellSize_s` | Current average volume of state `s` in box `i`, and baseline reference volume | volume `> 0` |
-| `cellSize_Mac`, `cellSize_T`, `cellSize_CAR` | Average individual cell volumes of macrophages, T cells, and CAR-T cells | volume `> 0` |
-| `targetCellSize_i,s`, `cellEffect_i,s` | Drug/environment target volume and log-effect score for state `s` in box `i` | volume `> 0`, real |
-| `beta_vol_s,q`, `K_vol_s,q`, `C_ref_q`, `tau_vol_s` | Swelling sensitivity, half-max concentration, reference concentration, and lag time constant | real, `> 0`, `>= 0`, `> 0` |
-| `ECMamt_i`, `ECMspecVol_i` | Dry ECM amount in box `i`, and hydrated volume per unit dry ECM | mass `>= 0`, vol / mass |
-| `ECMsynth_i`, `ecmProd_s`, `ECMdegCoeff_i` | ECM synthesis rate, per-cell ECM production, and effective degradation rate | mass / time, mass / (cell*time), 1 / time |
-| `p_mmp_s`, `p_mmp_Mac`, `k_deg_0`, `k_deg_max`, `beta_deg_q` | MMP secretion rates, baseline/max ECM degradation rates, and modulator weights | `>= 0`, `>= 0`, real |
-| `netFluidEx_i`, `cellWaterShift_i`, `mitosisWaterRate_i`, `deathWaterRate_i` | Interstitial fluid volume rates from exchange, swelling, division, and death | volume / time |
-| `f_water_div`, `VolFluid_min_i`, `alpha_swell_i` | Water fraction of new divided cell volume, minimum fluid floor in box `i`, swelling cap factor | `(0, 1]`, `>= 0`, `[0, 1]` |
-| `gamma_debris(s, mode)`, `VolDead_inflow_i` | Retained solid-debris volume fraction on death, and new debris volume added in step | `(0, 1]`, volume `>= 0` |
-| `Mac_i(t)`, `phi_dead_i(t)` | Active macrophage count in box `i`, and dead debris volume fraction `VolDead_i / V_geom_i` | `>= 0`, `>= 0` |
-| `s_Mac_i`, `eta_Mac`, `eta_Mac_lys`, `phi_rec_Mac`, `d_Mac0` | Macrophage influx per volume, debris/lysis recruitment boosts, half-max debris fraction, natural turnover | `>= 0`, `>= 0`, `>= 0`, `> 0`, `> 0` |
-| `d_Mac_chemo`, `Add_Mac_q`, `Add_Mac_int_q,r`, `h_Mac_q` | Macrophage chemo death rate, single/2-way kill params, and macrophage Hill response | `>= 0`, `>= 0`, real, `[0, 1]` |
-| `c_phag`, `phi_m50`, `k_auto_i`, `k_phag_i`, `k_clear_i` | Max volume cleared per macrophage, half-sat debris fraction, autolysis, phagocytic, and total clearance rates | vol / (cell*time), `> 0`, 1 / time |
+| `VolCell_i` | Physical volume of live cells (integer Markov cells plus continuous immune pools) in box `i` | volume `>= 0` |
+| `VolECM_i` | Physical volume of hydrated extracellular matrix (ECM) in box `i` | volume `>= 0` |
+| `VolFluid_i` | Physical volume of free interstitial fluid in box `i` | volume `>= 0` |
+| `VolDead_i` | Physical volume of uncleared dead cell debris in box `i` | volume `>= 0` |
+| `VolOther_i` | Physical volume of other acellular space (e.g., blood-vessel lumens) in box `i` | volume `>= 0` |
+| `cellSize_i,s(t)` | Current average individual volume of state `s` in box `i` | volume `> 0` |
+| `baseCellSize_s` | Baseline reference individual volume of state `s` | volume `> 0` |
+| `cellSize_Mac` | Average individual physical volume of a macrophage | volume `> 0` |
+| `cellSize_T` | Average individual physical volume of an endogenous T cell | volume `> 0` |
+| `cellSize_CAR` | Average individual physical volume of a CAR-T cell | volume `> 0` |
+| `targetCellSize_i,s` | Drug/environment-dependent target individual volume for state `s` in box `i` | volume `> 0` |
+| `cellEffect_i,s` | Log-scale substance effect score on target cell volume for state `s` in box `i` | real number |
+| `beta_vol_s,q` | Swelling (`> 0`) or shrinkage (`< 0`) sensitivity of state `s` to substance `q` | real number |
+| `K_vol_s,q` | Half-maximal concentration of substance `q` for cell volume effect on state `s` | concentration `> 0` |
+| `C_ref_q` | Reference concentration of substance `q` defining `baseCellSize_s` | concentration `>= 0` |
+| `tau_vol_s` | Characteristic lag time constant for cell volume adjustment of state `s` | time `> 0` |
+| `ECMamt_i` | Dry extracellular matrix (ECM) mass in box `i` | mass `>= 0` |
+| `ECMspecVol_i` | Hydrated physical volume per unit dry ECM mass in box `i` | volume / mass `> 0` |
+| `ECMsynth_i` | Total dry ECM synthesis rate in box `i` | mass / time `>= 0` |
+| `ecmProd_s` | Per-cell dry ECM production rate of state `s` | mass / (cell * time) `>= 0` |
+| `ECMdegCoeff_i` | Effective fractional ECM degradation rate in box `i` | `>= 0` (1 / time) |
+| `p_mmp_s` | MMP enzyme secretion rate per live cell of state `s` | amount / (cell * time) `>= 0` |
+| `p_mmp_Mac` | MMP enzyme secretion rate per active macrophage | amount / (cell * time) `>= 0` |
+| `k_deg_0` | Baseline spontaneous ECM degradation rate | `>= 0` (1 / time) |
+| `k_deg_max` | Maximum MMP-driven ECM degradation rate | `>= 0` (1 / time) |
+| `beta_deg_q` | Modulator sensitivity of ECM degradation to substance `q != MMP` | real number |
+| `netFluidEx_i` | Conservative net interstitial fluid exchange rate into box `i` | volume / time |
+| `cellWaterShift_i` | Net rate of free interstitial water moving into swelling cells in box `i` | volume / time |
+| `mitosisWaterRate_i` | Rate of free interstitial water drawn by newly divided cells in box `i` | volume / time `>= 0` |
+| `deathWaterRate_i` | Rate of intracellular water released into free fluid by dying cells in box `i` | volume / time `>= 0` |
+| `f_water_div` | Water fraction of newly created divided cell volume drawn from free fluid | `(0, 1]` |
+| `VolFluid_min_i` | Minimum non-drainable free interstitial fluid floor in box `i` | volume `>= 0` |
+| `alpha_swell_i` | Proportional swelling cap factor keeping `VolFluid_i >= VolFluid_min_i` | `[0, 1]` |
+| `gamma_debris(s, mode)` | Retained solid-debris volume fraction on death of state `s` via `mode` | `(0, 1]` |
+| `VolDead_inflow_i` | New solid dead-debris volume added to box `i` during the step | volume `>= 0` |
+| `Mac_i(t)` | Active macrophage count in box `i` at time `t` | cells `>= 0` |
+| `phi_dead_i(t)` | Local dead-debris volume fraction (`VolDead_i / V_geom_i`) | `>= 0` |
+| `s_Mac_i` | Baseline macrophage vascular influx rate per unit grid volume in box `i` | cells / (volume * time) `>= 0` |
+| `eta_Mac` | Maximum fold-increase in macrophage recruitment from dead debris `phi_dead_i` | `>= 0` |
+| `eta_Mac_lys` | Maximum fold-increase in macrophage recruitment from lysis signal `h_lysis` | `>= 0` |
+| `phi_rec_Mac` | Half-maximal dead-debris volume fraction for macrophage recruitment | `> 0` |
+| `d_Mac0` | Natural macrophage turnover/death rate | `> 0` (1 / time) |
+| `d_Mac_chemo` | Local chemotherapy-induced macrophage death rate | `>= 0` (1 / time) |
+| `Add_Mac_q` | Single-drug maximum chemo kill rate on macrophages for substance `q` | `>= 0` (1 / time) |
+| `Add_Mac_int_q,r` | 2-way chemo interaction parameter for macrophage killing (`q` and `r`) | real number |
+| `h_Mac_q` | Macrophage-specific saturating Hill response to substance `q` | `[0, 1]` |
+| `c_phag` | Maximum dead-debris volume cleared per macrophage per unit time | volume / (cell * time) `> 0` |
+| `phi_m50` | Half-saturation dead-debris volume fraction for macrophage phagocytosis | `> 0` |
+| `k_auto_i` | Passive non-macrophage debris autolysis and drainage rate in box `i` | `>= 0` (1 / time) |
+| `k_phag_i` | Active saturable macrophage phagocytic clearance rate in box `i` | `>= 0` (1 / time) |
+| `k_clear_i` | Total dead-debris clearance rate (`k_auto_i + k_phag_i`) in box `i` | `>= 0` (1 / time) |
 
 ---
 
@@ -1416,16 +1464,31 @@ Cells move for two different physical reasons. First, some clones actively crawl
 | :--- | :--- | :--- |
 | `phi_solid_i(t)` | Local solid volume fraction `(V_phys_i - VolFluid_i) / V_geom_i` | `>= 0` |
 | `phi_max_i` | Maximum physical solid packing fraction in box `i` | `(0, 1]` |
-| `phi_crowd_i(s, t)`, `phi_crowd_imm_i(t)` | Mechanical contact-inhibition crowding factors for state `s` and immune cells | `[0, 1]` |
-| `m_crowd(s)`, `m_crowd_imm`, `m_mig` | Crowding steepness exponents for cell-cycle/reproduction, immune proliferation, and crawling | `> 0` |
-| `P_solid_i(t)`, `K_solid`, `phi_0`, `gamma_p` | Local solid mechanical pressure, tissue stiffness, stress-free threshold, and pressure exponent | pressure `>= 0`, `> 0`, `[0, phi_max)`, `>= 1` |
-| `D_mot_s`, `mu_adv_s` | Active crawling motility coefficient and pressure-pushing mobility of state `s` | length^2 / time, length^2 / (pressure*time) |
-| `Suit_ij,s(t)`, `c_ecm_mig_s`, `chi_mig_s,q` | Neighbor crawling suitability, ECM hindrance factor, and chemotactic sensitivity to `q` | `>= 0`, `>= 0`, real |
+| `phi_crowd_i(s, t)` | Mechanical contact-inhibition crowding factor for integer cell state `s` in box `i` | `[0, 1]` |
+| `phi_crowd_imm_i(t)` | Mechanical contact-inhibition crowding factor for local immune proliferation in box `i` | `[0, 1]` |
+| `m_crowd(s)` | Crowding steepness exponent for cell-cycle entry and reproduction of state `s` | `> 0` |
+| `m_crowd_imm` | Crowding steepness exponent for local immune cell proliferation | `> 0` |
+| `m_mig` | Crowding steepness exponent for active cell crawling into neighbor boxes | `> 0` |
+| `P_solid_i(t)` | Local solid mechanical compressive pressure in box `i` | pressure `>= 0` |
+| `K_solid` | Effective solid tissue elastic stiffness | pressure `> 0` |
+| `phi_0` | Stress-free solid packing threshold | `[0, phi_max_i)` |
+| `gamma_p` | Nonlinear solid pressure stiffening exponent | `>= 1` |
+| `D_mot_s` | Active crawling motility coefficient of integer cell state `s` | length^2 / time `>= 0` |
+| `mu_adv_s` | Solid-pressure mechanical pushing mobility of integer cell state `s` | length^2 / (pressure * time) `>= 0` |
+| `Suit_ij,s(t)` | Dimensionless neighbor crawling suitability factor from box `i` to neighbor `j` | `>= 0` |
+| `c_ecm_mig_s` | Physical ECM hindrance coefficient slowing active crawling of state `s` | `>= 0` |
+| `chi_mig_s,q` | Chemotactic crawling sensitivity of state `s` to substance `q` | real number |
 | `phi_ecm_ij(t)` | Average ECM volume fraction across shared face `(i, j)` | `>= 0` |
-| `r_mig_ij,s`, `r_crawl_ij,s`, `r_push_ij,s`, `R_mig_i,s` | Total, crawling, pushing, and summed out-migration rates from `i` to `j` | `>= 0` (1 / time) |
-| `tau_mig_i,s`, `p_mig_i,s`, `p_mig_ij,s` | Integrated migration hazard, total exit probability, and neighbor choice probability | `>= 0`, `[0, 1]`, `[0, 1]` |
-| `F_mig_out_i,s`, `F_mig_i_to_j,s` | Integer count of state `s` cells leaving box `i`, and moving from `i` to neighbor `j` | integer `>= 0` |
-| `c_ecm_adv` | Physical ECM pushing-resistance coefficient scaling mu_adv_s | `>= 0` |
+| `r_mig_ij,s` | Total out-migration rate of state `s` from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `r_crawl_ij,s` | Active crawling out-migration rate of state `s` from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `r_push_ij,s` | Solid-pressure pushing out-migration rate of state `s` from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `R_mig_i,s` | Summed out-migration rate of state `s` across all neighbors of box `i` | `>= 0` (1 / time) |
+| `tau_mig_i,s` | Integrated out-migration hazard of state `s` out of box `i` over `[t, t + dt]` | `>= 0` |
+| `p_mig_i,s` | Total exit probability of a state `s` cell leaving box `i` during `[t, t + dt]` | `[0, 1]` |
+| `p_mig_ij,s` | Conditional probability that a migrating state `s` cell moves from box `i` to neighbor `j` | `[0, 1]` |
+| `F_mig_out_i,s` | Integer count of state `s` cells leaving box `i` during `[t, t + dt]` | integer `>= 0` |
+| `F_mig_i_to_j,s` | Integer count of state `s` cells moving from box `i` to neighbor `j` during `[t, t + dt]` | integer `>= 0` |
+| `c_ecm_adv` | Physical ECM pushing-resistance coefficient scaling `mu_adv_s` | `>= 0` |
 
 ---
 
@@ -1506,14 +1569,32 @@ Because tumors lack working lymphatic drains (`L_lymph_i` near 0 inside the core
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `P_fluid_i(t)`, `P_0`, `K_fluid` | Local interstitial fluid pressure, baseline pressure, and bulk fluid stiffness | pressure, pressure, pressure `> 0` |
-| `Q_vasc_i`, `L_vasc_i`, `P_cap_eff` | Raw vascular filtration rate, conductance per volume, and effective capillary pressure | vol / time, 1 / (pres*time), pressure |
-| `Q_lymph_i`, `L_lymph_i`, `P_lymph` | Raw lymphatic drainage rate, conductance per volume, and valve pressure threshold | vol / time `>= 0`, 1 / (pres*time), pressure |
-| `kappa_fl_i`, `kappa_fl_ij`, `kappa_fl_0`, `c_perm` | Local hydraulic permeability, harmonic face mean, base permeability, solid-packing sensitivity | len^2 / (pres*time), `> 0`, `>= 0` |
-| `Q_vasc_in_i`, `Q_vasc_out_i`, `Q_raw_i_to_j`, `Q_out_raw_i` | Non-negative split raw inflows, outflows, directed Darcy flow, and total raw outflow | volume / time `>= 0` |
-| `V_drain_max_i`, `beta_fl_i` | Max drainable fluid above floor, and symmetric outflow limiter factor | volume `>= 0`, `[0, 1]` |
-| `Q_fl_i_to_j`, `Q_vasc_eff_i`, `Q_lymph_eff_i`, `Q_inj_i` | Limited directed Darcy flux, effective vascular/lymphatic fluxes, and external injection fluid rate | volume / time |
-| `d_min`, `dt_sub`, `n_sub` | Smallest active box width, mechanical/fluid sub-step size, and number of sub-steps | length `> 0`, time `> 0`, integer `>= 1` |
+| `P_fluid_i(t)` | Local interstitial fluid pressure in box `i` | pressure |
+| `P_0` | Baseline interstitial fluid pressure | pressure |
+| `K_fluid` | Bulk interstitial fluid stiffness | pressure `> 0` |
+| `Q_vasc_i` | Raw transvascular filtration rate in box `i` | volume / time |
+| `L_vasc_i` | Vascular hydraulic filtration conductance per unit volume | `>= 0` (1 / (pressure * time)) |
+| `P_cap_eff` | Effective capillary driving pressure | pressure |
+| `Q_lymph_i` | Raw one-way lymphatic drainage rate from box `i` | volume / time `>= 0` |
+| `L_lymph_i` | Lymphatic drainage conductance per unit volume | `>= 0` (1 / (pressure * time)) |
+| `P_lymph` | Lymphatic one-way valve pressure threshold | pressure |
+| `kappa_fl_i` | Local hydraulic fluid permeability in box `i` | length^2 / (pressure * time) `> 0` |
+| `kappa_fl_ij` | Harmonic-mean hydraulic permeability across shared face `(i, j)` | length^2 / (pressure * time) `> 0` |
+| `kappa_fl_0` | Baseline tissue hydraulic permeability | length^2 / (pressure * time) `> 0` |
+| `c_perm` | Sensitivity of hydraulic permeability to solid packing fraction | `>= 0` |
+| `Q_vasc_in_i` | Non-negative raw transvascular fluid inflow rate into box `i` | volume / time `>= 0` |
+| `Q_vasc_out_i` | Non-negative raw transvascular fluid outflow rate from box `i` | volume / time `>= 0` |
+| `Q_raw_i_to_j` | Raw directed Darcy fluid flow rate from box `i` to neighbor `j` | volume / time `>= 0` |
+| `Q_out_raw_i` | Total raw outgoing fluid flow rate from box `i` | volume / time `>= 0` |
+| `V_drain_max_i` | Maximum drainable free fluid volume above `VolFluid_min_i` | volume `>= 0` |
+| `beta_fl_i` | Symmetric outgoing fluid flux limiter factor for box `i` | `[0, 1]` |
+| `Q_fl_i_to_j` | Limited directed Darcy fluid flux from box `i` to neighbor `j` | volume / time `>= 0` |
+| `Q_vasc_eff_i` | Effective (limited) net transvascular fluid flux into box `i` | volume / time |
+| `Q_lymph_eff_i` | Effective (limited) lymphatic fluid drainage rate from box `i` | volume / time `>= 0` |
+| `Q_inj_i` | External intratumoral injection carrier liquid volume rate into box `i` | volume / time `>= 0` |
+| `d_min` | Smallest active octree box width (side length) | length `> 0` |
+| `dt_sub` | Mechanical and fluid sub-step size | time `> 0` |
+| `n_sub` | Number of mechanical and fluid sub-steps per outer step `dt` | integer `>= 1` |
 
 ---
 
@@ -1562,7 +1643,7 @@ Box `i` splits into 8 equal fixed sub-boxes `m = 1, 2, ..., 8` (`V_geom_m = V_ge
 *(Optional 2:1 balance rule: also split any neighbor `j` that would become more than 1 refinement level coarser than child `m`.)*
 
 For any non-negative density or concentration field `u` defined at box centers:
-1. Estimate spatial gradient `grad_u_i = (gx, gy, gz)` from face neighbors `j in Nbr_i(t)` via central differences or weighted least squares of `u_j - u_i = dot(grad_u_i, x_box_j - x_box_i)`.
+1. Estimate spatial gradient `grad_u_i = (gx, gy, gz)` from face neighbors `j in Nbr_i(t)` via centralintution differences or weighted least squares of `u_j - u_i = dot(grad_u_i, x_box_j - x_box_i)`.
 2. Let `u_min = min(u_i, min over j in Nbr_i of u_j)` and `u_max = max(u_i, max over j in Nbr_i of u_j)`.
 3. Pick the largest slope limiter `psi_lim_i in [0, 1]` such that all 8 child values satisfy:
 
@@ -1673,13 +1754,25 @@ An entire 3D human tumor plus healthy margin has huge boring regions (like unifo
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `d_comp_ij`, `d_dens_ij`, `d_conc_ij` | Composition, volume-fraction, and Hill-concentration dissimilarities between neighbors `i, j` | `[0, 1]` |
-| `Dissim_ij(t)`, `Het_i(t)` | Weighted pairwise dissimilarity and local maximum heterogeneity score of box `i` | `[0, 1]` |
-| `w_comp`, `w_dens`, `w_conc`, `omega_ref_q` | Dissimilarity component weights (sum to 1) and per-substance refinement weights | `[0, 1]` |
-| `V_min_box`, `V_max_box` | Minimum allowed split box volume and maximum allowed merged box volume | volume `> 0` |
-| `Het_split`, `Dissim_merge` | Split trigger threshold and merge hysteresis threshold (`Dissim_merge < Het_split`) | `(0, 1)` |
-| `grad_u_i`, `psi_lim_i`, `u_floor`, `w_split_m(u)` | Estimated gradient, slope limiter, physical floor, and conservative child weights (`m = 1..8`) | vector, `[0, 1]`, `>= 0`, `[0, 1]` |
-| `P`, `m` | Merged parent box index and child sub-box index (`m = 1..8`) | grid indices |
+| `d_comp_ij` | Cell-state composition (Total Variation) dissimilarity between neighbors `i` and `j` | `[0, 1]` |
+| `d_dens_ij` | Physical volume-fraction / packing dissimilarity between neighbors `i` and `j` | `[0, 1]` |
+| `d_conc_ij` | Microenvironment / Hill-concentration dissimilarity between neighbors `i` and `j` | `[0, 1]` |
+| `Dissim_ij(t)` | Weighted composite dissimilarity between neighbor boxes `i` and `j` | `[0, 1]` |
+| `Het_i(t)` | Local maximum heterogeneity score across all face neighbors of box `i` | `[0, 1]` |
+| `w_comp` | Dissimilarity weight for cell-state composition (`w_comp + w_dens + w_conc = 1`) | `[0, 1]` |
+| `w_dens` | Dissimilarity weight for physical volume-fraction packing (`w_comp + w_dens + w_conc = 1`) | `[0, 1]` |
+| `w_conc` | Dissimilarity weight for substance concentrations (`w_comp + w_dens + w_conc = 1`) | `[0, 1]` |
+| `omega_ref_q` | Per-substance refinement weight for substance `q` | `[0, 1]` |
+| `V_min_box` | Minimum allowed split box volume | volume `> 0` |
+| `V_max_box` | Maximum allowed merged box volume | volume `> 0` |
+| `Het_split` | Heterogeneity threshold triggering a 1-to-8 octree split | `(0, 1)` |
+| `Dissim_merge` | Maximum sibling dissimilarity allowing an 8-to-1 merge (`Dissim_merge < Het_split`) | `(0, 1)` |
+| `grad_u_i` | Estimated 3D spatial gradient of field `u` at box center `x_box_i` | vector in `R^3` |
+| `psi_lim_i` | Scalar slope limiter for monotone sub-grid reconstruction during a 1-to-8 split | `[0, 1]` |
+| `u_floor` | Physical lower-bound floor for reconstructed child density (`0`, or `VolFluid_min_i / V_geom_i` for fluid) | `>= 0` |
+| `w_split_m(u)` | Conservative split weight assigned to child `m` (`m = 1..8`) for field `u` | `[0, 1]`, sums to 1 |
+| `P` | Merged parent box index formed by an 8-to-1 octree merge | grid index |
+| `m` | Child sub-box index during a 1-to-8 split or 8-to-1 merge | `1, 2, ..., 8` |
 
 
 ---
@@ -1785,19 +1878,53 @@ Local healthy cells inside the tumor are rarely the real reason doctors stop che
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `u`, `comp_u` | Fast-renewing tissue index and driving PK compartment (`c` or `p_body`) | tissue label, compartment |
-| `Stem_u(t)`, `Tr_u,idx(t)`, `W_u(t)` | Proliferating stem cells, transit stage `idx` (`1..m_tr_u`), and mature functional cells | concentration or count `>= 0` |
-| `W_u0`, `W_u_crit`, `W_marrow(t)`, `W_marrow0` | Baseline healthy level, critical safety floor, and bone-marrow proxy count/baseline | `> 0` |
-| `k_tr_u`, `k_circ_u`, `gamma_u`, `eps_u`, `m_tr_u` | Transit rate, mature clearance rate, rebound exponent, zero-floor, number of transit stages | `> 0`, `> 0`, `> 0`, `> 0`, integer `>= 1` |
-| `E_inhib_u`, `E_kill_u`, `E_crs_u` | Stem-cell division inhibition, direct cytotoxic kill rate, and CRS marrow suppression weight | `[0, 1]`, `>= 0` (1/time), `[0, 1]` |
-| `Emax_in_u,q`, `Emax_in_int_u,q,r`, `Emax_kl_u,q`, `Emax_kl_int_u,q,r`, `h_u,q` | Single-drug and 2-way synergy toxicity coefficients and tissue-specific Hill response | `[0, 1]` or `>= 0`, real, `[0, 1]` |
-| `org`, `comp_org`, `Dmg_org(t)`, `Dmg_org_max` | Slow organ index, driving compartment, current damage index, and clinical ceiling | organ label, `>= 0`, `> 0` |
-| `h_org_q`, `EC50_org_q`, `hill_org_q` | Organ-specific Hill response, half-max injury concentration, and Hill exponent | `[0, 1]`, `> 0`, `> 0` |
-| `kap_org_q`, `kap_org_int_q,r`, `k_rep_org` | Single-drug and 2-way organ injury rates, and natural organ repair rate | `>= 0`, real, `>= 0` (1/time) |
-| `kap_irAE_org`, `c_ctla_org`, `c_pd1_org`, `c_dual_org`, `eta_dex_irAE` | Autoimmune irAE injury rate, single/dual ICI weights, and steroid suppression | `>= 0`, `>= 0`, `[0, 1]` |
-| `kap_off_org`, `alpha_CAR_org`, `K_off_org` | CAR-T off-tumor injury rate, healthy organ CAR-target expression, half-max CAR-T pool | `>= 0`, `[0, 1]`, `> 0` |
-| `kap_crs_org`, `c_car_bbb_org`, `K_bbb_org` | CRS organ injury rate, CAR-T blood-brain barrier amplification factor, half-max CAR-T pool | `>= 0`, `>= 0`, `> 0` |
-| `k_elim_q0`, `k_elim_q_min`, `psi_liver_q`, `psi_kidney_q` | Healthy central clearance, positive clearance floor, hepatic and renal clearance fractions | `> 0`, `> 0`, `[0, 1]` |
+| `u` | Fast-renewing healthy tissue or blood lineage index | tissue label |
+| `comp_u` | Driving PK compartment (`c` or `p_body`) for fast-renewing tissue `u` | compartment label |
+| `Stem_u(t)` | Proliferating stem cells of tissue `u` | concentration or count `>= 0` |
+| `Tr_u,idx(t)` | Maturation transit stage `idx` (`1..m_tr_u`) of tissue `u` | concentration or count `>= 0` |
+| `W_u(t)` | Mature functional cells of tissue `u` | concentration or count `>= 0` |
+| `W_u0` | Baseline healthy level of mature functional cells `W_u` | concentration or count `> 0` |
+| `W_u_crit` | Clinical minimum safety floor for mature functional cells `W_u` | concentration or count `> 0` |
+| `W_marrow(t)` | Bone-marrow proxy count (`W_lymphocytes` or `W_neutrophils`) | concentration or count `>= 0` |
+| `W_marrow0` | Baseline healthy bone-marrow proxy count | concentration or count `> 0` |
+| `k_tr_u` | Stem-cell maturation transit rate constant | `> 0` (1 / time) |
+| `k_circ_u` | Mature functional cell clearance rate constant | `> 0` (1 / time) |
+| `gamma_u` | Homeostatic rebound exponent | `> 0` |
+| `eps_u` | Positive zero-division floor for `W_u(t)` | `> 0` |
+| `m_tr_u` | Number of maturation transit stages in tissue `u` | integer `>= 1` |
+| `E_inhib_u` | Fractional stem-cell division inhibition in tissue `u` | `[0, 1]` |
+| `E_kill_u` | Direct cytotoxic stem-cell kill rate in tissue `u` | `>= 0` (1 / time) |
+| `E_crs_u` | CRS bone-marrow suppression weight on tissue `u` | `[0, 1]` |
+| `Emax_in_u,q` | Single-drug maximum stem-cell inhibition weight of substance `q` on tissue `u` | `[0, 1]` |
+| `Emax_in_int_u,q,r` | 2-way drug interaction coefficient for stem-cell inhibition between `q` and `r` | real number |
+| `Emax_kl_u,q` | Single-drug maximum direct stem-cell kill rate of substance `q` on tissue `u` | `>= 0` (1 / time) |
+| `Emax_kl_int_u,q,r` | 2-way drug interaction coefficient for direct stem-cell killing between `q` and `r` | real number (1 / time) |
+| `h_u,q` | Tissue-specific Hill response of substance `q` on tissue `u` | `[0, 1]` |
+| `org` | Slow or non-dividing healthy organ index | organ label |
+| `comp_org` | Driving PK compartment (`c` or `p_body`) for slow organ `org` | compartment label |
+| `Dmg_org(t)` | Current functional damage index of slow organ `org` | `>= 0` |
+| `Dmg_org_max` | Clinical unacceptable injury ceiling for slow organ `org` | `> 0` |
+| `h_org_q` | Organ-specific Hill response of substance `q` on organ `org` | `[0, 1]` |
+| `EC50_org_q` | Half-maximal injury concentration of substance `q` for organ `org` | concentration `> 0` |
+| `hill_org_q` | Hill steepness exponent of substance `q` for organ `org` | `> 0` |
+| `kap_org_q` | Single-drug maximum chemical injury rate of substance `q` on organ `org` | `>= 0` (1 / time) |
+| `kap_org_int_q,r` | 2-way drug interaction coefficient for chemical injury between `q` and `r` | real number (1 / time) |
+| `k_rep_org` | Natural repair rate of slow organ `org` | `>= 0` (1 / time) |
+| `kap_irAE_org` | Autoimmune irAE injury rate coefficient for organ `org` | `>= 0` (1 / time) |
+| `c_ctla_org` | Single-agent anti-CTLA-4 autoimmune irAE weight on organ `org` | `>= 0` |
+| `c_pd1_org` | Single-agent anti-PD-1/PD-L1 autoimmune irAE weight on organ `org` | `>= 0` |
+| `c_dual_org` | Dual anti-CTLA-4 + anti-PD-1 synergy weight for autoimmune irAE on organ `org` | `>= 0` |
+| `eta_dex_irAE` | Corticosteroid (`dex`) suppression efficiency against autoimmune irAEs | `[0, 1]` |
+| `kap_off_org` | CAR-T on-target, off-tumor injury rate coefficient for organ `org` | `>= 0` (1 / time) |
+| `alpha_CAR_org` | Healthy organ `org` expression level of the CAR target antigen | `[0, 1]` |
+| `K_off_org` | Half-maximal circulating CAR-T pool for off-tumor injury on organ `org` | cells `> 0` |
+| `kap_crs_org` | CRS organ injury rate coefficient for organ `org` | `>= 0` (1 / time) |
+| `c_car_bbb_org` | CAR-T blood-brain barrier amplification factor for CNS injury | `>= 0` |
+| `K_bbb_org` | Half-maximal circulating CAR-T pool for blood-brain barrier amplification | cells `> 0` |
+| `k_elim_q0` | Healthy baseline central elimination rate of dynamic substance `q` | `> 0` (1 / time) |
+| `k_elim_q_min` | Strict positive lower floor on central elimination rate of substance `q` | `> 0` (1 / time) |
+| `psi_liver_q` | Hepatic elimination sensitivity fraction for dynamic substance `q` | `[0, 1]` |
+| `psi_kidney_q` | Renal elimination sensitivity fraction for dynamic substance `q` | `[0, 1]` |
 
 ---
 
@@ -1857,11 +1984,21 @@ When many CAR-T cells bind tumor targets at once, they activate nearby macrophag
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
 | `Eng_CAR_tot(t)` | Global macrophage-amplified CAR-T target engagement signal | `>= 0` (cells) |
-| `K_eng`, `K_mac_crs`, `b_mac_crs` | Half-max target density, half-max macrophage density, and macrophage IL-6 amplification factor | cells/vol `> 0`, cells/vol `> 0`, `>= 0` |
-| `C_CRS(t, c)`, `C_CRS_eff(t, c)`, `C_CRS_max` | Raw blood CRS cytokine level, tocilizumab-blocked effective CRS level, and safety cap | concentration `>= 0`, `> 0` |
-| `h_CRS_eff(t)`, `EC50_crs`, `hill_crs` | Effective CRS Hill severity signal, half-max CRS concentration, and Hill exponent | `[0, 1]`, `> 0`, `> 0` |
-| `sigma_CRS`, `sigma_CRS_off`, `sigma_CRS_IL2` | CRS cytokine release rates from tumor engagement, off-tumor CAR-T, and high-dose IL-2 | conc / (cell*time) `>= 0` |
-| `k_clear_CRS`, `eta_dex_crs`, `eta_toci` | Blood CRS cytokine clearance rate, steroid suppression, and tocilizumab blockade efficiency | `> 0` (1/time), `[0, 1]`, `[0, 1]` |
+| `K_eng` | Half-maximal CAR-target cancer cell density for engagement | cells / vol `> 0` |
+| `K_mac_crs` | Half-maximal macrophage density for CRS amplification | cells / vol `> 0` |
+| `b_mac_crs` | Macrophage IL-6 amplification factor for CRS | `>= 0` |
+| `C_CRS(t, c)` | Raw blood CRS cytokine concentration | concentration `>= 0` |
+| `C_CRS_eff(t, c)` | Tocilizumab-blocked effective CRS cytokine level | concentration `>= 0` |
+| `C_CRS_max` | Clinical safety ceiling on effective CRS level | concentration `> 0` |
+| `h_CRS_eff(t)` | Effective CRS Hill severity signal | `[0, 1]` |
+| `EC50_crs` | Half-maximal CRS severity concentration | concentration `> 0` |
+| `hill_crs` | Hill steepness exponent for CRS severity | `> 0` |
+| `sigma_CRS` | CRS cytokine release rate from tumor CAR-T engagement | conc / (cell*time) `>= 0` |
+| `sigma_CRS_off` | CRS cytokine release rate from off-tumor CAR-T engagement | conc / (cell*time) `>= 0` |
+| `sigma_CRS_IL2` | CRS cytokine release rate from high-dose IL-2 activation | conc / (cell*time) `>= 0` |
+| `k_clear_CRS` | Natural blood CRS cytokine clearance rate | `> 0` (1 / time) |
+| `eta_dex_crs` | Steroid (`dex`) suppression efficiency on CRS production | `[0, 1]` |
+| `eta_toci` | Tocilizumab (`toci`) IL-6R blockade efficiency against CRS | `[0, 1]` |
 
 ---
 
@@ -1930,10 +2067,12 @@ Modeling hundreds of individual chemical byproducts separately would make the mo
 | :--- | :--- | :--- |
 | `MetabIn_q(t)` | Systemic metabolic production rate of active/toxic metabolite `q` in blood `c` | `>= 0` (amount / time) |
 | `frac_met(r -> q)` | Fraction of eliminated parent drug `r` converted into metabolite `q` | `[0, 1]`, sum over `q` `<= 1` |
-| `frac_loc(r -> q, h_O2)`, `k_act_r(i)` | Local prodrug conversion fraction (function of oxygen) and local activation rate constant | `[0, 1]`, `>= 0` (1 / time) |
-| `p_acid_s`, `g_hyp_acid_s` | Baseline aerobic acid secretion rate per cell `s`, and hypoxic glycolysis boost factor | amount / (cell*time) `>= 0`, `>= 0` |
-| `sigma_lysis(mode)` | Lysis/DAMP signal release intensity per unit lysed cell volume for death pathway `mode` | amount / volume `>= 0` |
-| `sigma_sasp_s` | Continuous SASP signal secretion rate per senescent cell `s in Set_sen` | amount / (cell*time) `>= 0` |
+| `frac_loc(r -> q, h_O2)` | Local prodrug conversion fraction (function of oxygen) | `[0, 1]` |
+| `k_act_r(i)` | Local prodrug activation rate constant in box `i` | `>= 0` (1 / time) |
+| `p_acid_s` | Baseline aerobic acid secretion rate per cell `s` | `>= 0` (amount / (cell*time)) |
+| `g_hyp_acid_s` | Hypoxic glycolysis boost factor for cell state `s` | `>= 0` |
+| `sigma_lysis(mode)` | Lysis/DAMP signal release intensity per unit lysed cell volume for death pathway `mode` | `>= 0` (amount / volume) |
+| `sigma_sasp_s` | Continuous SASP signal secretion rate per senescent cell `s in Set_sen` | `>= 0` (amount / (cell*time)) |
 
 ---
 
@@ -2048,22 +2187,70 @@ The adaptive immune system works like a feedback loop. When immunogenic tumor ce
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `E_c(t)`, `E_c0` | Systemic tumor-reactive T-cell pool in blood/lymphoid space, and healthy baseline | cells `>= 0`, `> 0` |
-| `E_iA(t)`, `E_iX(t)` | Local active and exhausted endogenous T-cell counts in box `i` | cells `>= 0` |
-| `Ag_tot(t)`, `Ag_vac_sys(t)` | Global antigen presentation rate and external systemic cancer vaccine priming signal | antigen-cells / time `>= 0` |
-| `alpha_imm(clone)`, `w_imm(mode)` | Clone immune visibility (antigenicity) and death-pathway immunogenicity weight | `>= 0` (`0` for `Set_healthy`), `>= 0` |
-| `b_apc`, `K_apc`, `b_adj` | Macrophage antigen-presentation boost, half-max macrophage density, adjuvant boost | `>= 0`, cells/vol `> 0`, `>= 0` |
-| `L_total_c(t)`, `L_niche_max`, `f_niche(t)` | Total circulating T+CAR-T pool, shared lymphoid capacity, and homeostatic niche factor | cells `>= 0`, `> 0`, `[0, 1]` |
-| `s_E`, `rho_prime_0`, `rho_prime_eff`, `K_ag` | Baseline T-cell influx, base/effective priming rate, half-max antigen rate | cells/time, 1/time, antigen-cells/time |
-| `g_CTLA4`, `g_IL2_c`, `eta_dex_T` | Systemic anti-CTLA-4 and IL-2 priming boosts, and steroid proliferation suppression | `>= 0`, `>= 0`, `[0, 1]` |
-| `d_E0`, `d_E_loc0`, `d_EX_loc0`, `d_E_chemo` | Central, local active, local exhausted natural death rates, and chemo lymphodepletion rate | `> 0` (1/time), `>= 0` (1/time) |
-| `Add_E_q`, `Add_E_int_q,r`, `h_E_q` | Single-drug and 2-way T-cell lymphodepletion kill params and T-cell Hill response | `>= 0`, real, `[0, 1]` |
-| `Influx_T_i`, `Efflux_T_i`, `k_inf_i`, `k_eff_i`, `c_ecm_T`, `eta_T` | Blood-to-box T-cell entry/exit fluxes, rate constants, ECM barrier, lysis recruitment boost | cells/time, 1/(time*vol), 1/time, `>= 0`, `>= 0` |
-| `p_evade(clone)`, `phi_evade_i`, `eps_T`, `b_evade` | Clone checkpoint evasion, weighted local evasion, density floor, killing-shield strength | `[0, 1]`, `[0, 1]`, cells/vol `> 0`, `[0, 1]` |
-| `mu_exh_0`, `mu_tumor_exh`, `mu_exh_i`, `c_hyp_exh`, `c_acid_exh` | Base, tumor-driven, and total exhaustion rates, plus hypoxia and acid exhaustion multipliers | 1/time `>= 0`, `>= 0` |
-| `eta_PD1`, `eta_CTLA4_loc`, `mu_rec_0`, `mu_rec_i`, `g_rec_PD1`, `g_rec_IL2` | Local checkpoint blockade efficiencies, base/effective recovery rates, PD-1/IL-2 recovery boosts | `[0, 1]`, 1/time `>= 0`, `>= 0` |
-| `rho_T_loc`, `Prolif_T_i`, `D_T`, `D_TX`, `chi_T`, `J_TA_i_to_j`, `J_TX_i_to_j`, `T_nbr_flux_iA`, `T_nbr_flux_iX` | Local IL-2 T-cell proliferation rate/flux, tissue diffusivities, chemotaxis, face fluxes | 1/time, cells/time, len^2/time, `>= 0`, cells/time |
-| `r_imm_i`, `r50_imm`, `p_imm`, `h_imm`, `A_imm`, `haz_death_Tcell_i` | Effector-to-target ratio, half-max ratio, Hill exponent, Hill kill signal, max kill rate, death hazard | `>= 0`, `> 0`, `> 0`, `[0, 1]`, 1/time `>= 0` |
+| `E_c(t)` | Systemic tumor-reactive T-cell pool in blood/lymphoid space | cells `>= 0` |
+| `E_c0` | Healthy baseline systemic tumor-reactive T-cell pool | cells `> 0` |
+| `E_iA(t)` | Local active endogenous T-cell count in box `i` | cells `>= 0` |
+| `E_iX(t)` | Local exhausted endogenous T-cell count in box `i` | cells `>= 0` |
+| `Ag_tot(t)` | Global antigen presentation rate driving systemic T-cell priming | antigen-cells / time `>= 0` |
+| `Ag_vac_sys(t)` | External systemic cancer vaccine priming signal | antigen-cells / time `>= 0` |
+| `alpha_imm(clone)` | Clone immune visibility / antigenicity (`0` for `Set_healthy`) | `>= 0` |
+| `w_imm(mode)` | Immunogenicity weight of death pathway `mode` | `>= 0` |
+| `b_apc` | Maximum macrophage antigen-presentation fold-boost | `>= 0` |
+| `K_apc` | Half-maximal macrophage density for antigen-presentation boost | cells / volume `> 0` |
+| `b_adj` | Intratumoral vaccine adjuvant fold-boost to local antigen presentation | `>= 0` |
+| `L_total_c(t)` | Total circulating T plus CAR-T lymphocyte pool | cells `>= 0` |
+| `L_niche_max` | Shared systemic lymphoid carrying capacity | cells `> 0` |
+| `f_niche(t)` | Shared systemic homeostatic niche factor | `[0, 1]` |
+| `s_E` | Baseline systemic T-cell production/influx rate | cells / time `>= 0` |
+| `rho_prime_0` | Baseline systemic antigen-driven T-cell priming rate | `>= 0` (1 / time) |
+| `rho_prime_eff(t)` | Immunotherapy-modulated effective T-cell priming rate | `>= 0` (1 / time) |
+| `K_ag` | Half-maximal global antigen presentation rate for priming saturation | antigen-cells / time `> 0` |
+| `g_CTLA4` | Systemic anti-CTLA-4 priming expansion boost | `>= 0` |
+| `g_IL2_c` | Systemic IL-2 priming expansion boost | `>= 0` |
+| `eta_dex_T` | Corticosteroid (`dex`) suppression of T-cell proliferation | `[0, 1]` |
+| `d_E0` | Natural turnover/death rate of systemic T cells `E_c` | `> 0` (1 / time) |
+| `d_E_loc0` | Natural turnover/death rate of local active T cells `E_iA` | `> 0` (1 / time) |
+| `d_EX_loc0` | Natural turnover/death rate of local exhausted T cells `E_iX` | `> 0` (1 / time) |
+| `d_E_chemo` | Chemotherapy-induced T-cell lymphodepletion death rate | `>= 0` (1 / time) |
+| `Add_E_q` | Single-drug maximum chemo lymphodepletion kill rate on T cells | `>= 0` (1 / time) |
+| `Add_E_int_q,r` | 2-way chemo interaction parameter for T-cell lymphodepletion | real number |
+| `h_E_q` | T-cell-specific saturating Hill response to substance `q` | `[0, 1]` |
+| `Influx_T_i(t)` | Blood-to-box extravasation flux of endogenous T cells into box `i` | cells / time `>= 0` |
+| `Efflux_T_i(t)` | Exit flux of local active endogenous T cells from box `i` back to blood | cells / time `>= 0` |
+| `k_inf_i` | Local vascular T-cell blood-entry rate constant per unit volume in box `i` | `>= 0` (1 / (time * volume)) |
+| `k_eff_i` | Local active T-cell tissue exit rate constant in box `i` | `>= 0` (1 / time) |
+| `c_ecm_T` | Physical ECM barrier hindrance coefficient for T-cell entry and movement | `>= 0` |
+| `eta_T` | Maximum fold-increase in T-cell recruitment from `h_lysis` | `>= 0` |
+| `p_evade(clone)` | Checkpoint / immune-evasion strength of cancer clone | `[0, 1]` |
+| `phi_evade_i(t)` | Cancer-weighted local immune-evasion level in box `i` | `[0, 1]` |
+| `eps_T` | Scale-invariant cell-density floor preventing division by zero | cells / volume `> 0` |
+| `b_evade` | Strength with which tumor checkpoint evasion shields cancer cells from T-cell kill | `[0, 1]` |
+| `mu_exh_0` | Baseline local T-cell exhaustion rate | `>= 0` (1 / time) |
+| `mu_tumor_exh` | Maximum tumor-checkpoint-driven T-cell exhaustion rate | `>= 0` (1 / time) |
+| `mu_exh_i(t)` | Total effective local T-cell exhaustion rate in box `i` | `>= 0` (1 / time) |
+| `c_hyp_exh` | Hypoxia exhaustion amplification factor for endogenous T cells | `>= 0` |
+| `c_acid_exh` | Acidosis exhaustion amplification factor for endogenous T cells | `>= 0` |
+| `eta_PD1` | Local anti-PD-1/PD-L1 checkpoint blockade efficiency on endogenous T cells | `[0, 1]` |
+| `eta_CTLA4_loc` | Local anti-CTLA-4 exhaustion-relief efficiency inside box `i` | `[0, 1]` |
+| `mu_rec_0` | Baseline local T-cell exhaustion recovery rate | `>= 0` (1 / time) |
+| `mu_rec_i(t)` | Effective local T-cell reinvigoration rate in box `i` | `>= 0` (1 / time) |
+| `g_rec_PD1` | Anti-PD-1 fold-boost to local T-cell exhaustion recovery | `>= 0` |
+| `g_rec_IL2` | Local IL-2 fold-boost to T-cell exhaustion recovery | `>= 0` |
+| `rho_T_loc` | Local IL-2-driven active T-cell proliferation rate | `>= 0` (1 / time) |
+| `Prolif_T_i(t)` | Local active endogenous T-cell proliferation flux in box `i` | cells / time `>= 0` |
+| `D_T` | Active endogenous T-cell tissue crawling diffusivity | length^2 / time `>= 0` |
+| `D_TX` | Exhausted endogenous T-cell tissue crawling diffusivity | length^2 / time `>= 0` |
+| `chi_T` | Chemotactic sensitivity of active T cells toward `h_lysis` | `>= 0` |
+| `J_TA_i_to_j(t)` | Directed face flux of active endogenous T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `J_TX_i_to_j(t)` | Directed face flux of exhausted endogenous T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `T_nbr_flux_iA(t)` | Net conservative neighbor flux of active endogenous T cells into box `i` | cells / time |
+| `T_nbr_flux_iX(t)` | Net conservative neighbor flux of exhausted endogenous T cells into box `i` | cells / time |
+| `r_imm_i(t)` | Local active T-cell-to-cancer-cell effector-to-target ratio in box `i` | `>= 0` |
+| `r50_imm` | Half-maximal effector-to-target ratio for endogenous T-cell killing | `> 0` |
+| `p_imm` | Hill steepness exponent for endogenous T-cell ratio killing | `> 0` |
+| `h_imm(t, i)` | Ratio-dependent Hill killing signal for endogenous T cells in box `i` | `[0, 1]` |
+| `A_imm` | Maximum endogenous T-cell-mediated per-cell death hazard rate | `>= 0` (1 / time) |
+| `haz_death_Tcell_i(s, t)` | Endogenous T-cell killing hazard rate on live state `s` in box `i` | `>= 0` (1 / time) |
 
 ---
 
@@ -2201,20 +2388,75 @@ Solid tumors are much harder for CAR-T cells than blood cancers for four reasons
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `alpha_CAR(s)` | CAR target antigen expression on clone `clone(s)` or healthy `lineage(s)` | `[0, 1]` |
-| `N_CAR_pos_i(t)`, `Ag_CAR_tot(t)` | Local box and global tumor CAR-target-weighted cancer cell counts | `>= 0` |
-| `R_CAR(t)`, `R_CAR_sys`, `R_CAR_loc`, `R_CAR_inj`, `w_CAR_i` | Total, IV, total local, per-box CAR-T delivery rates and depot weights | cells/time `>= 0`, `[0, 1]` |
-| `Dose_CAR_sys`, `Dose_CAR_loc` | Instantaneous IV and intratumoral CAR-T bolus doses | cells `>= 0` |
-| `E_CAR_c(t)`, `E_CAR_mem(t)`, `E_CAR_iA(t)`, `E_CAR_iX(t)` | Circulating effector, central memory, local active, and local exhausted CAR-T pools | cells `>= 0` |
-| `r_homeo_CAR`, `r_homeo_mem`, `k_to_mem`, `r_react`, `K_react` | Homeostatic expansion rates, memory conversion rate, reactivation rate, half-max antigen | 1/time `>= 0`, cells `> 0` |
-| `d_CAR_c0`, `d_mem_0`, `d_CAR_loc0`, `d_CARX_loc0` | Natural turnover rates of circulating, memory, local active, and local exhausted CAR-T | `> 0` (1/time) |
-| `d_CAR_chemo`, `d_mem_chemo`, `Add_CAR_q`, `Add_CAR_int_q,r`, `Add_mem_q`, `Add_mem_int_q,r`, `eta_dex_CAR` | Chemo killing rates (with 2-way synergy) and steroid suppression of CAR-T | `>= 0`, real, `[0, 1]` |
-| `f_bar_i`, `c_ecm_CAR`, `c_pres_CAR`, `k_inf_CAR_i`, `k_eff_CAR_i`, `eta_CAR_inf` | Solid-tumor physical barrier, ECM/pressure exclusion, blood entry/exit rates, lysis boost | `(0, 1]`, `>= 0`, 1/(time*vol), 1/time, `>= 0` |
-| `Prolif_CAR_i`, `rho_CAR_loc`, `K_prolif_CAR`, `g_IL2_CAR` | Local CAR-T proliferation flux, max rate, half-max target density, IL-2 boost | cells/time, 1/time, cells/vol `> 0`, `>= 0` |
-| `mu_exh_CAR_i`, `mu_tonic_CAR`, `mu_ag_exh`, `K_exh_CAR`, `mu_pdl1_CAR`, `eta_PD1_CAR`, `c_hyp_CAR`, `c_acid_CAR` | CAR-T exhaustion rate, tonic/antigen/PD-L1 terms, PD-1 blockade, hypoxia/acid multipliers | 1/time `>= 0`, cells/vol `> 0`, `[0, 1]`, `>= 0` |
-| `mu_rec_CAR_i`, `mu_rec_CAR0`, `g_rec_PD1_CAR`, `g_rec_IL2_CAR` | Effective/base CAR-T reinvigoration rates and PD-1/IL-2 recovery boosts | 1/time `>= 0`, `>= 0` |
-| `D_CAR`, `D_CARX`, `chi_CAR`, `mu_CAR_adv`, `rf_CAR`, `J_CAR_A_i_to_j`, `J_CAR_X_i_to_j`, `CAR_nbr_flux_iA`, `CAR_nbr_flux_iX` | CAR-T diffusivity, chemotaxis, pressure mobility, fluid drag factor, and face fluxes | len^2/time, `>= 0`, `[0, 1]`, cells/time |
-| `r_CAR_i`, `r50_car`, `p_car`, `h_CAR`, `A_CAR`, `b_pdl1_CAR`, `haz_death_CAR_i` | CAR-T-to-target ratio, half-max ratio, Hill exponent, Hill signal, max kill rate, checkpoint shield, death hazard | `>= 0`, `> 0`, `> 0`, `[0, 1]`, 1/time, `[0, 1]` |
+| `alpha_CAR(s)` | CAR target antigen expression on cancer clone `clone(s)` or healthy `lineage(s)` | `[0, 1]` |
+| `N_CAR_pos_i(t)` | Local CAR-target-weighted cancer cell count in box `i` | `>= 0` (cells) |
+| `Ag_CAR_tot(t)` | Global tumor CAR-target-weighted cancer cell count across all active boxes | `>= 0` (cells) |
+| `R_CAR(t)` | Total CAR-T delivery rate (IV plus intratumoral) | `>= 0` (cells / time) |
+| `R_CAR_sys(t)` | Systemic IV CAR-T infusion rate into blood pool `E_CAR_c` | `>= 0` (cells / time) |
+| `R_CAR_loc(t)` | Total local intratumoral CAR-T injection rate | `>= 0` (cells / time) |
+| `R_CAR_inj(t, i)` | Local intratumoral CAR-T injection rate into box `i` | `>= 0` (cells / time) |
+| `w_CAR_i` | Spatial depot weight for intratumoral CAR-T injection into box `i` | `[0, 1]`, sums to 1 |
+| `Dose_CAR_sys` | Instantaneous systemic IV CAR-T bolus dose | `>= 0` (cells) |
+| `Dose_CAR_loc` | Instantaneous local intratumoral CAR-T bolus dose | `>= 0` (cells) |
+| `E_CAR_c(t)` | Circulating effector CAR-T cell pool in blood | `>= 0` (cells) |
+| `E_CAR_mem(t)` | Circulating central memory CAR-T cell pool in blood | `>= 0` (cells) |
+| `E_CAR_iA(t)` | Local active CAR-T cell count inside box `i` | `>= 0` (cells) |
+| `E_CAR_iX(t)` | Local exhausted CAR-T cell count inside box `i` | `>= 0` (cells) |
+| `r_homeo_CAR` | Homeostatic expansion rate of circulating effector CAR-T cells | `>= 0` (1 / time) |
+| `r_homeo_mem` | Homeostatic expansion rate of circulating central memory CAR-T cells | `>= 0` (1 / time) |
+| `k_to_mem` | Differentiation rate from effector CAR-T to central memory CAR-T | `>= 0` (1 / time) |
+| `r_react` | Reactivation rate from central memory CAR-T back to effector CAR-T | `>= 0` (1 / time) |
+| `K_react` | Half-maximal global CAR-target burden for memory reactivation | `> 0` (cells) |
+| `d_CAR_c0` | Natural turnover rate of circulating effector CAR-T cells | `> 0` (1 / time) |
+| `d_mem_0` | Natural turnover rate of circulating central memory CAR-T cells | `> 0` (1 / time) |
+| `d_CAR_loc0` | Natural turnover rate of local active CAR-T cells | `> 0` (1 / time) |
+| `d_CARX_loc0` | Natural turnover rate of local exhausted CAR-T cells | `> 0` (1 / time) |
+| `d_CAR_chemo` | Chemotherapy-induced killing rate of active and exhausted CAR-T cells | `>= 0` (1 / time) |
+| `d_mem_chemo` | Chemotherapy-induced killing rate of central memory CAR-T cells | `>= 0` (1 / time) |
+| `Add_CAR_q` | Single-drug maximum chemo kill rate on effector CAR-T cells for substance `q` | `>= 0` (1 / time) |
+| `Add_CAR_int_q,r` | 2-way chemo interaction parameter for effector CAR-T cell killing | real number |
+| `Add_mem_q` | Single-drug maximum chemo kill rate on memory CAR-T cells for substance `q` | `>= 0` (1 / time) |
+| `Add_mem_int_q,r` | 2-way chemo interaction parameter for memory CAR-T cell killing | real number |
+| `eta_dex_CAR` | Corticosteroid (`dex`) suppression efficiency on CAR-T expansion | `[0, 1]` |
+| `f_bar_i(t)` | Solid-tumor physical entry barrier factor (ECM and fluid pressure) in box `i` | `(0, 1]` |
+| `c_ecm_CAR` | Physical ECM hindrance coefficient blocking CAR-T entry and spread | `>= 0` |
+| `c_pres_CAR` | Fluid-pressure exclusion sensitivity blocking CAR-T extravasation from blood | `>= 0` (1 / pressure) |
+| `k_inf_CAR_i` | Blood-to-box CAR-T extravasation rate constant per unit volume in box `i` | `>= 0` (1 / (time * volume)) |
+| `k_eff_CAR_i` | Local CAR-T tissue exit rate constant back to blood from box `i` | `>= 0` (1 / time) |
+| `eta_CAR_inf` | Maximum fold-increase in CAR-T vascular recruitment from `h_lysis` | `>= 0` |
+| `Prolif_CAR_i(t)` | Local antigen-driven proliferation flux of active CAR-T cells in box `i` | `>= 0` (cells / time) |
+| `rho_CAR_loc` | Maximum local intratumoral CAR-T division rate | `>= 0` (1 / time) |
+| `K_prolif_CAR` | Half-maximal CAR-target cancer density for local CAR-T proliferation | `> 0` (cells / volume) |
+| `g_IL2_CAR` | Local IL-2 fold-boost to intratumoral CAR-T proliferation | `>= 0` |
+| `mu_exh_CAR_i(t)` | Total local CAR-T exhaustion rate in box `i` | `>= 0` (1 / time) |
+| `mu_tonic_CAR` | Spontaneous tonic-signaling CAR-T exhaustion rate | `>= 0` (1 / time) |
+| `mu_ag_exh` | Maximum chronic antigen-driven CAR-T exhaustion rate | `>= 0` (1 / time) |
+| `K_exh_CAR` | Half-maximal CAR-target cancer density for antigen-driven exhaustion | `> 0` (cells / volume) |
+| `mu_pdl1_CAR` | Maximum tumor PD-L1-driven CAR-T exhaustion rate | `>= 0` (1 / time) |
+| `eta_PD1_CAR` | Local anti-PD-1 checkpoint blockade efficiency protecting CAR-T cells | `[0, 1]` |
+| `c_hyp_CAR` | Hypoxia amplification factor for CAR-T exhaustion | `>= 0` |
+| `c_acid_CAR` | Acidosis amplification factor for CAR-T exhaustion | `>= 0` |
+| `mu_rec_CAR_i(t)` | Effective local CAR-T exhaustion recovery (reinvigoration) rate in box `i` | `>= 0` (1 / time) |
+| `mu_rec_CAR0` | Baseline natural CAR-T exhaustion recovery rate | `>= 0` (1 / time) |
+| `g_rec_PD1_CAR` | Anti-PD-1 fold-boost to CAR-T exhaustion recovery | `>= 0` |
+| `g_rec_IL2_CAR` | Local IL-2 fold-boost to CAR-T exhaustion recovery | `>= 0` |
+| `D_CAR` | Active CAR-T cell tissue crawling diffusivity | `>= 0` (length^2 / time) |
+| `D_CARX` | Exhausted CAR-T cell tissue crawling diffusivity | `>= 0` (length^2 / time) |
+| `chi_CAR` | Chemotactic sensitivity of active CAR-T cells toward `h_lysis` | `>= 0` |
+| `mu_CAR_adv` | Solid-pressure mechanical pushing mobility of CAR-T cells | `>= 0` (length^2 / (pressure * time)) |
+| `rf_CAR` | Convective fluid-drag carry factor for CAR-T cells riding on `Q_fl_i_to_j` | `[0, 1]` |
+| `J_CAR_A_i_to_j(t)` | Directed face flux of active CAR-T cells from box `i` to neighbor `j` | `>= 0` (cells / time) |
+| `J_CAR_X_i_to_j(t)` | Directed face flux of exhausted CAR-T cells from box `i` to neighbor `j` | `>= 0` (cells / time) |
+| `CAR_nbr_flux_iA(t)` | Net conservative neighbor flux of active CAR-T cells into box `i` | cells / time |
+| `CAR_nbr_flux_iX(t)` | Net conservative neighbor flux of exhausted CAR-T cells into box `i` | cells / time |
+| `N_CAR_target_all_i(t)` | Total cancer plus CAR-target-expressing healthy cells in box `i` | integer `>= 0` |
+| `r_CAR_i(t)` | Local active CAR-T to target-cell ratio in box `i` | `>= 0` |
+| `r50_car` | Half-maximal CAR-T-to-target ratio for killing | `> 0` |
+| `p_car` | Hill steepness exponent for CAR-T ratio killing | `> 0` |
+| `h_CAR(t, i)` | Saturating Hill killing signal for CAR-T cells in box `i` | `[0, 1]` |
+| `A_CAR` | Maximum CAR-T-mediated cell death hazard rate | `>= 0` (1 / time) |
+| `b_pdl1_CAR` | Strength with which tumor checkpoint evasion suppresses CAR-T killing | `[0, 1]` |
+| `haz_death_CAR_i(s, t)` | Additive Stage 1 cell death hazard from local active CAR-T killing | `>= 0` (1 / time) |
 
 ---
 
@@ -2337,13 +2579,37 @@ Surgery physically removes tissue (leaving either a fluid-filled cavity or a sti
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `t_int`, `t_rad`, `Set_int`, `f_int_i` | Scheduled surgery/ablation time, radiation fraction time, targeted box set, affected fraction | time, time, box set, `[0, 1]` |
-| `TrueDeath_ablate_i,s`, `TrueDeath_rad_i,s` | Integer cell deaths caused instantaneously by ablation or prompt radiation hit | integer `>= 0` |
-| `d_rad_i`, `d_rad_org`, `d_rad_u` | Radiation dose delivered at `t_rad` to box `i`, slow organ `org`, and Friberg tissue `u` | Gy `>= 0` |
-| `OER_max`, `OER_factor_i`, `s_rad(s)`, `d_eff_i,s` | Max oxygen enhancement ratio, local OER factor, state radiosensitivity, effective dose | `> 1`, `(0, 1]`, `> 0`, Gy `>= 0` |
-| `alpha_rad(s)`, `beta_rad(s)`, `p_lethal_i,s`, `N_i,s_surv` | Linear-Quadratic prompt lethal parameters, prompt kill probability, surviving cell count | 1/Gy, 1/Gy^2, `[0, 1]`, integer `>= 0` |
-| `lam_dna1(s)`, `lam_dna2(s)`, `mu_dna_i,s`, `jump_r`, `jump_max`, `p_jump_i,s`, `J_rad_i,s,jump_r` | Sub-lethal DNA-break rates, expected jumps, jump size/headroom, truncated-Poisson probs, jumping cell counts | `>= 0`, integer `>= 0`, `[0, 1]`, integer `>= 0` |
-| `alpha_rad_Pool`, `beta_rad_Pool`, `kap_rad_org`, `alpha_rad_org`, `beta_rad_org`, `alpha_rad_u`, `beta_rad_u` | Linear-Quadratic radiation sensitivity parameters for immune pools, slow organs, and Friberg stem cells | `>= 0` |
+| `t_int` | Scheduled time of surgical resection or local ablation | time `>= 0` |
+| `t_rad` | Scheduled time of a radiotherapy fraction | time `>= 0` |
+| `Set_int` | Set of 3D grid boxes targeted by surgery or local ablation | subset of `Set_grid_active(t)` |
+| `f_int_i` | Fraction of box `i` excised (surgery) or killed in place (ablation) at `t_int` | `[0, 1]` |
+| `TrueDeath_ablate_i,s` | Integer count of state `s` cells killed instantaneously by ablation in box `i` | integer `>= 0` |
+| `TrueDeath_rad_i,s` | Integer count of state `s` cells killed by a prompt lethal radiation hit in box `i` | integer `>= 0` |
+| `d_rad_i` | Physical radiation dose delivered to box `i` at `t_rad` | Gy `>= 0` |
+| `d_rad_org` | Equivalent radiation beam dose delivered to slow organ `org` at `t_rad` | Gy `>= 0` |
+| `d_rad_u` | Equivalent radiation beam dose delivered to fast-renewing Friberg tissue `u` at `t_rad` | Gy `>= 0` |
+| `OER_max` | Maximum Oxygen Enhancement Ratio (typically `2.5` to `3.0`) | `> 1` |
+| `OER_factor_i(t_rad)` | Local oxygen-dependent radiosensitivity scaling factor in box `i` | `(0, 1]` |
+| `s_rad(s)` | Intrinsic radiosensitivity multiplier of cell state `s` | `> 0` |
+| `d_eff_i,s` | Oxygen- and state-adjusted effective biological radiation dose in box `i` | Gy `>= 0` |
+| `alpha_rad(s)` | Linear (single-track) prompt lethal radiation sensitivity of cell state `s` | `>= 0` (1 / Gy) |
+| `beta_rad(s)` | Quadratic (two-track) prompt lethal radiation sensitivity of cell state `s` | `>= 0` (1 / Gy^2) |
+| `p_lethal_i,s` | Prompt irreparable radiation kill probability for state `s` in box `i` | `[0, 1]` |
+| `N_i,s_surv` | Integer count of state `s` cells surviving the prompt lethal hit at `t_rad` | integer `>= 0` |
+| `lam_dna1(s)` | Linear (single-track) sub-lethal DNA-break intensity parameter for state `s` | `>= 0` (1 / Gy) |
+| `lam_dna2(s)` | Quadratic (two-track) sub-lethal DNA-break intensity parameter for state `s` | `>= 0` (1 / Gy^2) |
+| `mu_dna_i,s` | Expected sub-lethal upward `dmg_DNA` jump intensity for state `s` in box `i` | `>= 0` |
+| `jump_r` | Discrete upward `dmg_DNA` jump size at `t_rad` | integer `0, 1, ..., jump_max` |
+| `jump_max` | Maximum remaining upward `dmg_DNA` headroom (`max_DNA - dmg_DNA(s)`) | integer `>= 0` |
+| `p_jump_i,s(jump_r)` | Normalized truncated-Poisson probability of jumping `jump_r` levels on `dmg_DNA` | `[0, 1]` |
+| `J_rad_i,s,jump_r` | Integer count of surviving state `s` cells jumping up by `jump_r` levels on `dmg_DNA` | integer `>= 0` |
+| `alpha_rad_Pool` | Linear radiation kill sensitivity of local continuous immune pool `Pool_i` | `>= 0` (1 / Gy) |
+| `beta_rad_Pool` | Quadratic radiation kill sensitivity of local continuous immune pool `Pool_i` | `>= 0` (1 / Gy^2) |
+| `kap_rad_org` | Scaling factor converting slow-organ LQ radiation effect into `Dmg_org` impulse | `>= 0` |
+| `alpha_rad_org` | Linear radiation damage sensitivity of slow organ `org` | `>= 0` (1 / Gy) |
+| `beta_rad_org` | Quadratic radiation damage sensitivity of slow organ `org` | `>= 0` (1 / Gy^2) |
+| `alpha_rad_u` | Linear radiation kill sensitivity of Friberg stem cells in tissue `u` | `>= 0` (1 / Gy) |
+| `beta_rad_u` | Quadratic radiation kill sensitivity of Friberg stem cells in tissue `u` | `>= 0` (1 / Gy^2) |
 
 ---
 
@@ -2417,7 +2683,9 @@ Together, this strict causal sequence keeps PK linear inside each step, eliminat
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `t`, `dt`, `T` | Current simulation time, outer discrete time step size, and total simulation horizon | time `>= 0`, `> 0`, `> 0` |
+| `t` | Current simulation time | time `>= 0`, `> 0`, `> 0` |
+| `dt` | Outer discrete time step size | time `>= 0`, `> 0`, `> 0` |
+| `T` | Total simulation horizon | time `>= 0`, `> 0`, `> 0` |
 | `u` (inside integrals) | Dummy continuous time variable inside `[t, t + dt]` | `[t, t + dt]` |
 
 
@@ -2701,9 +2969,12 @@ rate2_i(s, death, immune_lysis, t) = haz_death_Tcell_i(s, t) + haz_death_CAR_i(s
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `rate2_i`, `rate3_i` | A | Unnormalized relative preference for each Stage 2 / Stage 3 branch at time `t` | Raising one branch's rate pulls conditional probability away from competing branches; `0` forbids that branch |
-| `weight2_i`, `weight3_i` | A, B | Instantaneous conditional branching probabilities at exact event time `t` | Always sum to `1` at every `t`; multiplying them by `haz1_i` gives the exact effective sub-transition hazard |
-| `Prob2_i`, `Prob3_i` | B | Step-averaged conditional probabilities over `[t1, t2]` | Denominators cancel cleanly when multiplied by `Prob1_i` to form `Trans_i(s, s_next)` |
+| `rate2_i` | A | Unnormalized relative preference for each Stage 2 branch at time `t` | Raising one branch's rate pulls Stage 2 conditional probability away from competing branches; `0` forbids that branch |
+| `rate3_i` | A | Unnormalized relative preference for each Stage 3 branch at time `t` (`mutation` and `reproduce`) | Raising one branch's rate pulls Stage 3 conditional probability away from competing branches; `0` forbids that branch |
+| `weight2_i` | A, B | Instantaneous Stage 2 conditional branching probability at exact event time `t` | Always sums to `1` across valid Stage 2 outcomes at every `t`; multiplying by `haz1_i` gives the exact Stage 2 sub-hazard |
+| `weight3_i` | A, B | Instantaneous Stage 3 conditional branching probability at exact event time `t` | Always sums to `1` across valid Stage 3 outcomes at every `t`; multiplying by `haz1_i * weight2_i` gives the exact full sub-transition hazard |
+| `Prob2_i` | B | Step-averaged Stage 2 conditional probability over `[t1, t2]` | Denominator cancels cleanly when multiplied by `Prob1_i` |
+| `Prob3_i` | B | Step-averaged Stage 3 conditional probability over `[t1, t2]` | Denominator cancels cleanly when multiplied by `Prob1_i * Prob2_i` to form `Trans_i(s, s_next)` |
 | `w2_chem_i(mode \| s, t)` | C | Split of non-immune deaths between neat `apoptosis` and messy `necrosis` | Higher necrosis share increases debris water release (Step 11), `Prod_lysis` (Step 17), and immune priming (Step 18) |
 | `R_chem_death(t)` | C | Sum of chemical `apoptosis` and `necrosis` rates | Normalizes `w2_chem_i`; guarded so `0 / 0` never occurs if chemical death is zero |
 
@@ -2913,7 +3184,8 @@ N_i,s_local(t2) = N_i,s(t1) + Birth_i,s(t2) - Death_out_i,s(t2) + In_i,s(t2) - O
 | `DivParent_i,s(t2)` | A | Integer count of `G2M` parent cells replaced by daughter pairs | Subtracted from `Birth_i,s` in Step 11.4 so mitosis draws water only for the 1 net new cell created per division |
 | `Birth_i,s(t2)` | B | Integer count of new daughter cells entering state `s` from divisions | Drives tumor growth and new mitotic mutant generation; `0` for states that cannot be born directly (e.g., `S`, `G2M`, `sen`) |
 | `Death_out_i,s(t2)` | A, B | Combined removal from state `s` (`TrueDeath + DivParent`) | Used strictly for state-count bookkeeping - never passed directly into debris or immune equations |
-| `In_i,s(t2)`, `Out_i,s(t2)` | B | Pure non-dividing, non-lethal state-to-state flows into and out of `s` | Always sum to equal totals across `Set_live` (`Sum In = Sum Out`), leaving total cell count `N_tot_i` unchanged |
+| `In_i,s(t2)` | B | Pure non-dividing, non-lethal state-to-state flow entering state `s` from other live states | Shifts live population into state `s` without changing total cell count `N_tot_i` (`Sum In = Sum Out` across `Set_live`) |
+| `Out_i,s(t2)` | B | Pure non-dividing, non-lethal state-to-state flow leaving state `s` to other live states | Shifts live population out of state `s` without changing total cell count `N_tot_i` (`Sum Out = Sum In` across `Set_live`) |
 
 ---
 
@@ -2997,8 +3269,10 @@ C_q(t, i)   = C_q(t, c) = C_q(t, c_non)   for all i in Set_Nc \ Set_loc_q
 | :--- | :---: | :--- | :--- |
 | `AV_q(comp)` | A, C, D | Effective storage volume of substance `q` in compartment `comp` | Larger `AV_q` holds more drug mass at the same plasma-equivalent concentration `C_q` |
 | `K_part_q(i)` | A | Tissue-to-plasma affinity / accessible volume fraction of box `i` | Higher values mean tissue acts like a sponge soaking up more drug mass per unit `V_geom_i` |
-| `D_eff_q_i`, `D_eff_q_ij` | B, C | Effective mobility of substance `q` through tissue (lower for bulky antibodies) | Higher values speed up penetration; if either side hits `0`, harmonic mean `D_eff_q_ij = 0` |
-| `Area_ij`, `d_ij` | C | Shared face window area and center-to-center distance between neighbors | Bigger `Area_ij` or smaller `d_ij` speeds up diffusive equilibration across the face |
+| `D_eff_q_i` | B | Effective mobility (diffusivity) of substance `q` inside box `i` (lower for bulky antibodies) | Higher values speed up local transport; if `0` on either side of a face, harmonic mean `D_eff_q_ij = 0` |
+| `D_eff_q_ij` | B, C | Harmonic-mean effective diffusivity of substance `q` across shared face `(i, j)` | Dominated by the denser/slower side of the face; higher values speed up face transfer; `0` blocks diffusion completely |
+| `Area_ij` | C | Shared face window area between neighbor boxes `i` and `j` | Bigger `Area_ij` lets more molecules cross per unit time, speeding up face equilibration linearly |
+| `d_ij` | C | Center-to-center distance between neighbor boxes `i` and `j` | Larger `d_ij` flattens the concentration gradient and slows diffusive equilibration inversely |
 | `k_diff_q(i, j)` | C | First-order face-diffusion rate constant leaving box `i` toward `j` | Automatically scales inversely with `AV_q(i)` so unequal-sized boxes still reach equal `C_q` |
 | `k_vasc_q(i)` | D | Local capillary wall exchange speed between blood `c` and box `i` | High in `Set_Nc`, low/near `0` in hypoxic `Set_Np`; if `0`, box relies purely on neighbor diffusion |
 
@@ -3048,8 +3322,11 @@ Conv_vl_q(t, i) = rf_vasc_q * ( Q_vasc_in_i * C_q_blood - beta_fl_i * Q_vasc_out
 | :--- | :---: | :--- | :--- |
 | `rf_q` | A, B | Tissue convective sieving / carry fraction (`0` = sticks to tissue, `1` = rides freely with water) | Higher values strengthen outward pressure-driven drug washout; `0` disables tissue/lymph convection |
 | `rf_vasc_q` | B | Capillary-wall convective sieving factor (`1` minus reflection coefficient) | Low for bulky ~150 kDa antibodies (poor convective extravasation); high for small molecules; `0` disables vascular convection |
-| `Q_fl_j_to_i`, `Q_fl_i_to_j` | A | Limited directed Darcy fluid volume flows across shared face `(i, j)` (Step 13) | Stronger outward tumor fluid flow sweeps drugs away from the core; `0` means no convective neighbor drag |
-| `Q_vasc_in_i`, `beta_fl_i * Q_vasc_out_i` | B | Non-negative capillary filtration inflow and limited reabsorption outflow (Step 13) | Higher inflow pulls blood drug into tissue; high `P_fluid_i` kills inflow and stalls drug delivery |
+| `Q_fl_j_to_i` | A | Limited directed Darcy fluid volume flow entering box `i` from neighbor `j` (Step 13) | Higher inflow sweeps neighbor concentration `C_q(t, j)` into box `i`; `0` when fluid does not flow from `j` to `i` |
+| `Q_fl_i_to_j` | A | Limited directed Darcy fluid volume flow leaving box `i` toward neighbor `j` (Step 13) | Stronger outward tumor fluid flow flushes local concentration `C_q(t, i)` out of box `i`; `0` when fluid does not flow from `i` to `j` |
+| `Q_vasc_in_i` | B | Non-negative capillary filtration fluid inflow into box `i` (Step 13) | Higher inflow pulls blood solute `C_q_blood` into tissue; drops to `0` when `P_fluid_i >= P_cap_eff`, stalling convective delivery |
+| `Q_vasc_out_i` | B | Raw non-negative capillary reabsorption fluid outflow from box `i` to blood (Step 13) | Higher outflow pulls local solute `C_q(t, i)` back into blood; `0` when `P_fluid_i <= P_cap_eff` |
+| `beta_fl_i` | B | Symmetric fluid outflow limiter factor for box `i` (`[0, 1]`, Step 13) | Throttles capillary reabsorption outflow (`beta_fl_i * Q_vasc_out_i`) to protect `VolFluid_min_i`; `1` when unconstrained |
 | `Q_lymph_eff_i` | B | Limited one-way lymphatic fluid drainage rate (Step 13) | Higher drainage in healthy margin clears leaked drug/byproducts faster; `0` in tumor core traps fluid/solutes |
 | `C_q_blood` | B | Driving plasma concentration (`C_q(t, c)` for Cat. 1–2; `C_homeo_q` for Cat. 3) | Sets the concentration entering with capillary filtration `Q_vasc_in_i` |
 
@@ -3130,7 +3407,8 @@ R_q_inj(t, a) + Sum over j in Nbr_a(t) of [ k_diff_q(j, a) * Amt_q(t, j) - k_dif
 | `k_vasc_q(a)` | C | Direct capillary exchange rate in box `a` | Higher values speed up both arterial supply (IV) and blood washout (intratumoral depot) |
 | `k_decay_q` | D | Spontaneous chemical breakdown / enzymatic inactivation rate | Shortens drug half-life locally in tissue; `0` for chemically stable drugs |
 | `k_bind_q(a)` | D | Local cellular uptake / binding sink rate (scales with cell counts) | Higher values steepen drug drop-off into the core (binding-site barrier); `0` if cells do not consume `q` |
-| `Conv_nbr_q`, `Conv_vl_q` | D | Net convective solute transport from Step 13 fluid flows (Eq. 9.2) | Outward tumor fluid pressure resists inward diffusion, especially for bulky antibodies |
+| `Conv_nbr_q` | D | Upwind neighbor-to-neighbor convective solute flux from Step 13 Darcy fluid flow (Eq. 9.2) | Outward tumor fluid pressure pushes drugs back across faces against inward diffusion, especially for bulky antibodies |
+| `Conv_vl_q` | D | Upwind transvascular and lymphatic convective solute flux from Step 13 (Eq. 9.2) | Capillary filtration pulls blood drug in while lymphatic drainage flushes solute out; stalls when `P_fluid` nears `P_cap_eff` |
 
 ---
 
@@ -3337,10 +3615,12 @@ Q_inj_i(t)    = w_inj_q,i * R_vol_inj(t)
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `R_q_sys(t)`, `R_q_loc(t)` | A | Systemic IV infusion rate vs. total local needle infusion rate | Shifts total dose between whole-body blood exposure and tumor-localized exposure |
+| `R_q_sys(t)` | A | Systemic IV administration rate of substance `q` into central blood `c` | Directly increases whole-body blood exposure `C_q(t, c)`; `0` for pure intratumoral therapy or between IV infusions |
+| `R_q_loc(t)` | A | Total local intratumoral needle infusion rate of substance `q` across the depot | Drives higher local tumor concentration with lower systemic spillover; `0` for IV-only therapy |
 | `w_inj_q,i` | A, B | Fraction of needle dose and carrier liquid deposited into box `i` | Concentrating `w_inj_q,i` on fewer boxes creates a sharper local peak; `0` means box `i` is outside the needle track |
 | `Dose_q` | B | Total drug amount delivered in an instantaneous needle bolus at `t0` | Immediately raises `Amt_q(t0+, i)` and `C_q(t0+, i) = Amt_q / AV_q(i)` inside depot boxes |
-| `R_vol_inj(t)`, `Q_inj_i(t)` | B | Total and per-box physical liquid volume rate of the injectate | Higher fluid rate transiently spikes `P_fluid_i` (Step 13), pushing drug outward by convection; `0` turns off carrier-volume pressure |
+| `R_vol_inj(t)` | B | Total physical liquid volume injection rate of the needle carrier medium | Higher total fluid rate strengthens local pressure build-up across the depot; `0` disables carrier-volume pressure |
+| `Q_inj_i(t)` | B | Per-box physical liquid carrier inflow rate entering box `i` (`w_inj_q,i * R_vol_inj`) | Transiently spikes `P_fluid_i` (Step 13), pushing drug outward by convection; `0` outside the needle depot or when `R_vol_inj = 0` |
 
 ---
 
@@ -3415,7 +3695,8 @@ On leaving  Set_loc_q (for i in Set_Nc):  AV_q(c) <- AV_q(c) + AV_q(i),   Amt_q(
 | `tol_loc_q` | A | Concentration gap threshold for a well-perfused box to exit `Set_loc_q` | Smaller `tol_loc_q` gives tighter accuracy before rejoining `c`; larger values fold boxes back into `c` sooner |
 | `k_vasc_q(i)` | B | Local capillary washout speed draining the needle depot into blood `c` | Higher values flush injected drug out of the tumor into blood faster (higher systemic spillover, shorter local peak) |
 | `C_q(t, c)` | A, B | Dynamic systemic blood concentration (not clamped to `C_homeo_q`) | Rises as depot washes out; governs systemic side effects (Step 15) and sets equilibrium floor for depot washout |
-| `AV_q(i)`, `AV_q(c)` | C | Apparent distribution volumes of depot box `i` and central pool `c` | Subtracting `AV_q(i)` from `AV_q(c)` on entry (and restoring on exit) keeps `C_q(t, c)` and total mass exact |
+| `AV_q(i)` | C | Apparent distribution volume of depot box `i` | Temporarily subtracted from `AV_q(c)` when a well-perfused box enters `Set_loc_q`, and restored on exit to avoid double-counting |
+| `AV_q(c)` | C | Apparent distribution volume of the central pool (`c_non U (Set_Nc \ Set_loc_q)`) | Decreases by `AV_q(i)` on depot entry and increases back on exit so `C_q(t, c)` and total drug mass stay exact |
 
 ---
 
@@ -3452,10 +3733,15 @@ VolCell_i(t) = ( Sum over s in Set_live of [ N_i,s(t) * cellSize_i,s(t) ] )
 | Symbol | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :--- | :--- |
 | `V_phys_i(t)` | Total physical volume of all tissue material currently inside box `i` | Exceeding `V_geom_i` raises `P_fluid_i` (Step 13) and drives fluid/cells outward; dropping below draws tissue/fluid inward |
-| `VolCell_i`, `VolECM_i`, `VolDead_i`, `VolOther_i` | The four solid / non-free-fluid physical volume components | Raising any of these increases `phi_solid_i`, tightening contact inhibition and raising `P_solid_i` (Step 12) |
+| `VolCell_i(t)` | Physical volume of all live integer cells and continuous immune pools in box `i` | Raises `phi_solid_i` and `P_solid_i` (Step 12); immune influx can swell `VolCell_i` (pseudoprogression) even as cancer cells die |
+| `VolECM_i(t)` | Hydrated physical volume of the extracellular matrix scaffold in box `i` | Raises `phi_solid_i` and `P_solid_i` (Step 12), and physically slows cell crawling and immune entry |
+| `VolDead_i(t)` | Physical volume of uncleared dead cell debris in box `i` | Raises `phi_solid_i` and `P_solid_i` (Step 12), keeping MRI-visible mass elevated until macrophages or autolysis clear it |
+| `VolOther_i(t)` | Physical volume of other explicitly modeled acellular space (e.g., vessel lumens) in box `i` | Occupies solid packing fraction `phi_solid_i`; equals `0` if no extra acellular components are modeled |
 | `VolFluid_i(t)` | Free interstitial water volume (excluding ECM-bound water) | Acts as the water reservoir for cell swelling and mitosis, and carries convective drug flow |
 | `cellSize_i,s(t)` | Current average individual volume of integer state `s` in box `i` | Dynamic per box and state so drug-induced swelling or osmotic shrinkage directly changes `VolCell_i` |
-| `cellSize_Mac`, `cellSize_T`, `cellSize_CAR` | Individual physical volumes of macrophages, T cells, and CAR-T cells | Governs how much physical swelling (pseudoprogression) an immune influx creates |
+| `cellSize_Mac` | Average individual physical volume of a macrophage | Larger values mean macrophage recruitment adds more physical volume to `VolCell_i` |
+| `cellSize_T` | Average individual physical volume of an endogenous T cell | Larger values mean T-cell infiltration (`E_iA + E_iX`) creates more physical swelling (pseudoprogression) |
+| `cellSize_CAR` | Average individual physical volume of a CAR-T cell | Larger values mean CAR-T infiltration and local expansion (`E_CAR_iA + E_CAR_iX`) add more volume to `VolCell_i` |
 
 ---
 
@@ -3581,8 +3867,10 @@ VolECM_i(t + dt) = ECMamt_i(t + dt) * ECMspecVol_i
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
 | `ecmProd_s` | A | Dry collagen/ECM synthesis rate per cell of state `s` | High for fibroblasts (builds desmoplastic stroma); `0` for non-matrix-producing states |
-| `p_mmp_s`, `p_mmp_Mac` | A | MMP enzyme secretion rates per live cell `s` and per macrophage | Raises `C_MMP(t, i)` (Step 9 Cat. 3), accelerating scaffold breakdown and invasion |
-| `k_deg_0`, `k_deg_max` | B | Spontaneous ECM turnover rate and peak MMP-driven degradation rate | Higher values lower steady-state ECM density `ECMsynth / ECMdegCoeff`; if both `0`, ECM never degrades |
+| `p_mmp_s` | A | MMP enzyme secretion rate per live cell of state `s` | Raises `C_MMP(t, i)` (Step 9 Cat. 3), accelerating scaffold breakdown and invasion; `0` for non-invasive states |
+| `p_mmp_Mac` | A | MMP enzyme secretion rate per active macrophage | Adds macrophage-driven matrix remodeling to `C_MMP(t, i)`; `0` decouples macrophages from ECM breakdown |
+| `k_deg_0` | B | Baseline spontaneous ECM turnover rate (without MMP) | Higher values lower steady-state ECM density even at `h_MMP = 0`; if `0`, ECM degrades only when MMP is present |
+| `k_deg_max` | B | Peak MMP-driven ECM degradation rate at saturating `C_MMP` | Higher values let MMP-secreting cells chew through collagen rapidly; if `0`, MMP has no effect on ECM |
 | `beta_deg_q` | B | Microenvironmental/drug modulation of ECM degradation (`q != MMP`) | Positive for acid (faster breakdown); negative for MMP-inhibitor drugs (protects scaffold) |
 | `ECMspecVol_i` | C | Physical hydrated volume (dry scaffold + bound water) per unit dry ECM | Converts conserved dry mass `ECMamt_i` into space-occupying `VolECM_i` without double-counting `VolFluid_i` |
 
@@ -3664,8 +3952,10 @@ alpha_swell_i = min( 1, ( dV_avail_i + dV_neg_i ) / dV_pos_i )
 | :--- | :---: | :--- | :--- |
 | `VolFluid_min_i` | A, B | Minimum non-drainable free interstitial water floor in box `i` | Higher floor protects minimum hydration space and lowers available water `dV_fluid_pre_i`; `0` allows full drainage |
 | `f_water_div` | B | Fraction of newly divided cell volume drawn from free interstitial water | `1` enforces strict local volume conservation; `0.7-0.8` leaves `20-30%` for dry biomass accretion |
-| `dV_fluid_pre_i`, `dV_avail_i` | B, C | Water available above floor before mitosis, and remaining water for swelling | When `0`, cells cannot draw extra net water (only water donated by shrinking cells `dV_neg_i`) |
-| `dV_pos_i`, `dV_neg_i` | C | Total water requested by swelling states vs. total water donated by shrinking states | Larger `dV_neg_i` raises `alpha_swell_i`, letting swelling cells recycle water released by shrinking neighbors |
+| `dV_fluid_pre_i` | B | Free interstitial water available above `VolFluid_min_i` before mitosis and swelling | Higher values leave more budget for division and swelling; at `0`, mitotic water draw caps at `0` and no extra net fluid is available |
+| `dV_avail_i` | B, C | Remaining free water available for osmotic swelling after deducting `dV_mitosis_water_i` | Higher values allow more unconstrained swelling; at `0`, cells cannot draw extra net water (only water donated by shrinking cells `dV_neg_i`) |
+| `dV_pos_i` | C | Total water volume requested by swelling cell states (`dV_i,s_raw > 0`) | Larger values lower `alpha_swell_i` once total demand exceeds `dV_avail_i + dV_neg_i`; at `0`, no states are swelling so capping never triggers |
+| `dV_neg_i` | C | Total water volume donated back to free fluid by shrinking cell states (`dV_i,s_raw < 0`) | Larger values raise `alpha_swell_i`, letting swelling states recycle water released by shrinking neighbors; at `0`, swelling relies solely on `dV_avail_i` |
 | `alpha_swell_i` | C | Proportional throttling factor applied exclusively to swelling cell states | `1` means unconstrained swelling; `0` freezes swelling completely while still allowing shrinkage |
 
 ---
@@ -3698,7 +3988,8 @@ deathWaterRate_i(t)      = ( 1 / dt ) * Sum over s in Set_live, mode of
 | `TrueDeath_i,s(t + dt, mode)` | Integer count of state `s` cells that truly died via pathway `mode` | Scales both debris buildup and water release linearly; excludes dividing parent cells |
 | `cellSize_i,s(t)` | Pre-death physical volume of state `s` in box `i` | Swollen pre-necrotic cells deposit proportionally more debris and water on rupture |
 | `gamma_debris(s, mode)` | Fraction of dead cell volume remaining as solid uncleared debris | Closer to `1` packs more solid debris into `VolDead_i`; closer to `0` spills more water into `VolFluid_i` |
-| `VolDead_inflow_i`, `deathWaterRate_i` | New solid debris volume entering `VolDead_i` and water rate entering `VolFluid_i` | Always sum to exact pre-death cell volume (`VolDead_inflow_i + deathWaterRate_i * dt`) |
+| `VolDead_inflow_i` | New solid debris volume entering `VolDead_i` from cells dying in `[t, t + dt]` | Raises `VolDead_i` and solid packing `phi_solid_i`; together with `deathWaterRate_i * dt`, equals exact pre-death cell volume (`0` if no deaths) |
+| `deathWaterRate_i` | Rate of intracellular water spilled into free fluid `VolFluid_i` by dying cells | Boosts `VolFluid_i` and local fluid pressure (edema) during necrotic bursts; `0` if no deaths or `gamma_debris = 1` |
 
 ---
 
@@ -3771,9 +4062,13 @@ VolDead_i(t + dt) = VolDead_i(t) * exp( -k_clear_i(t) * dt ) + VolDead_inflow_i(
 | :--- | :---: | :--- | :--- |
 | `s_Mac_i` | A | Baseline macrophage vascular influx per unit grid volume | High in well-perfused `Set_Nc`, low/near `0` in hypoxic `Set_Np`; `0` blocks new blood macrophages |
 | `W_marrow(t) / W_marrow0` | A | Normalized bone-marrow output from Friberg model (Step 15a) | Drops during myelosuppression, directly slowing macrophage replenishment in the tumor |
-| `eta_Mac`, `phi_rec_Mac`, `eta_Mac_lys` | A | Debris and lysis recruitment boosts and half-max debris fraction | Larger `eta_Mac` / `eta_Mac_lys` pull more cleanup macrophages in after tumor death; `0` leaves influx flat |
-| `d_Mac0`, `d_Mac_chemo` | A | Natural macrophage turnover and local chemo kill rate | Higher chemo kill depletes local `Mac_i`, slowing phagocytosis and weakening antigen presentation |
-| `c_phag`, `phi_m50` | B | Max debris volume eaten per macrophage per time, and half-sat debris fraction | Higher `c_phag` clears dead cores faster; smaller `phi_m50` means macrophages hit max eating speed at lower debris loads |
+| `eta_Mac` | A | Maximum fold-increase in macrophage recruitment driven by dead debris | Larger `eta_Mac` pulls more cleanup macrophages in as `phi_dead_i` rises; `0` turns off debris-driven recruitment |
+| `phi_rec_Mac` | A | Half-maximal debris volume fraction for macrophage recruitment | Smaller `phi_rec_Mac` triggers strong macrophage recruitment at lower debris loads; higher values delay the surge |
+| `eta_Mac_lys` | A | Maximum fold-increase in macrophage recruitment driven by `h_lysis` | Larger `eta_Mac_lys` boosts macrophage arrival around necrotic/SASP lysis signals; `0` ignores `h_lysis` |
+| `d_Mac0` | A | Natural baseline turnover / death rate of local tissue macrophages | Higher `d_Mac0` lowers steady-state `Mac_i` even without chemotherapy |
+| `d_Mac_chemo` | A | Local chemotherapy-induced macrophage killing rate | Higher `d_Mac_chemo` depletes local `Mac_i`, slowing phagocytosis and weakening antigen presentation; `0` without cytotoxic drugs |
+| `c_phag` | B | Maximum dead-debris volume cleared per macrophage per unit time | Higher `c_phag` clears dead cores faster; `0` disables macrophage phagocytosis completely |
+| `phi_m50` | B | Half-saturation debris volume fraction for macrophage phagocytosis | Smaller `phi_m50` means macrophages hit their max eating speed (`c_phag * Mac_i`) at lower debris loads |
 | `k_auto_i` | C | Passive non-macrophage autolysis and drainage rate | Provides slow baseline debris clearance even when `Mac_i = 0`; low in poorly perfused cores |
 
 ---
@@ -6160,12 +6455,16 @@ Every symbol below has ONE unique meaning across the entire document. Symbols ar
 | `c_acid_CAR` | Acidosis exhaustion amplification factor for CAR-T cells | `>= 0` |
 | `c_acid_exh` | Acidosis exhaustion amplification factor for endogenous T cells | `>= 0` |
 | `c_car_bbb_org` | CNS injury amplification when CAR-T cells cross a CRS-disrupted blood-brain barrier | `>= 0` |
+| `C_CRS(t, c)` | Raw systemic inflammatory CRS cytokine concentration in blood `c` | concentration `>= 0` |
+| `C_CRS_eff(t, c)` | Effective tissue-damaging CRS level after tocilizumab receptor blockade | concentration `>= 0` |
+| `C_CRS_max` | Clinical safety ceiling on effective CRS level | concentration `> 0` |
 | `c_ctla_org` | Single-agent anti-CTLA-4 autoimmune irAE injury weight on organ `org` | `>= 0` |
 | `c_dual_org` | Dual anti-CTLA-4 + anti-PD-1 synergy weight for autoimmune irAE on organ `org` | `>= 0` |
-| `c_ecm_adv` | Physical ECM pushing-resistance coefficient scaling mu_adv_s | `>= 0` |
+| `c_ecm_adv` | Physical ECM pushing-resistance coefficient scaling `mu_adv_s` | `>= 0` |
 | `c_ecm_CAR` | Physical ECM barrier hindrance coefficient for CAR-T entry and movement | `>= 0` |
 | `c_ecm_mig_s` | Physical ECM hindrance coefficient slowing active crawling of state `s` | `>= 0` |
 | `c_ecm_T` | Physical ECM barrier hindrance coefficient for endogenous T-cell entry and movement | `>= 0` |
+| `C_homeo_q` | Clamped physiological blood concentration for Category 2 or Category 3 substance `q` | concentration `>= 0` |
 | `c_hyp_CAR` | Hypoxia exhaustion amplification factor for CAR-T cells | `>= 0` |
 | `c_hyp_exh` | Hypoxia exhaustion amplification factor for endogenous T cells | `>= 0` |
 | `c_non` | Central PK compartment excluding the tumor | compartment label |
@@ -6173,10 +6472,6 @@ Every symbol below has ONE unique meaning across the entire document. Symbols ar
 | `c_perm` | Sensitivity of hydraulic fluid permeability to solid packing fraction | `>= 0` |
 | `c_phag` | Maximum dead-cell volume cleared per macrophage per unit time | vol / (cell*time) `> 0` |
 | `c_pres_CAR` | Fluid-pressure exclusion sensitivity blocking CAR-T extravasation from blood | `>= 0` (1 / pressure) |
-| `C_CRS(t, c)` | Raw systemic inflammatory CRS cytokine concentration in blood `c` | concentration `>= 0` |
-| `C_CRS_eff(t, c)` | Effective tissue-damaging CRS level after tocilizumab receptor blockade | concentration `>= 0` |
-| `C_CRS_max` | Clinical safety ceiling on effective CRS level | concentration `> 0` |
-| `C_homeo_q` | Clamped physiological blood concentration for Category 2 or Category 3 substance `q` | concentration `>= 0` |
 | `C_q(t, comp)` | Concentration of substance `q` in compartment `comp` (`Amt_q / AV_q`) | concentration `>= 0` |
 | `C_ref_q` | Reference concentration of substance `q` defining `baseCellSize_s` | concentration `>= 0` |
 | `C_vec_i(t)` | Vector of all local substance concentrations in grid box `i` | vector `>= 0` |
@@ -6192,203 +6487,435 @@ Every symbol below has ONE unique meaning across the entire document. Symbols ar
 | `chi_mig_s,q` | Chemotactic crawling sensitivity of state `s` to substance `q` | real number |
 | `chi_T` | Chemotactic sensitivity of active endogenous T cells toward `h_lysis` | `>= 0` |
 | `clone` | Dominant cancer genetic mutation combination label | element of `Set_clones` |
-| `comp_org`, `comp_u` | PK compartment (`c` or `p_body`) driving toxicity in organ `org` or Friberg tissue `u` | compartment label |
+| `comp_org` | PK compartment (`c` or `p_body`) driving toxicity in slow organ `org` | compartment label |
+| `comp_u` | PK compartment (`c` or `p_body`) driving toxicity in Friberg tissue `u` | compartment label |
 | `Conv_nbr_q(t, i)` | Upwind neighbor-to-neighbor convective solute flux of `q` into box `i` | amount / time |
 | `Conv_vl_q(t, i)` | Upwind transvascular and lymphatic convective solute flux of `q` into box `i` | amount / time |
 | `Count_i(s, s_next)` | Integer number of cells in box `i` jumping from `s` to `s_next` in `[t1, t2]` | integer `>= 0` |
-| `d_CAR_c0`, `d_CAR_loc0`, `d_CARX_loc0` | Natural turnover/death rates of blood, local active, and local exhausted CAR-T cells | `> 0` (1 / time) |
-| `d_CAR_chemo`, `d_mem_chemo` | Chemo-induced killing rates of effector and memory CAR-T cells | `>= 0` (1 / time) |
+| `D_CAR` | Active CAR-T cell tissue diffusivity | length^2 / time `>= 0` |
+| `d_CAR_c0` | Natural turnover/death rate of circulating blood CAR-T cells | `> 0` (1 / time) |
+| `d_CAR_chemo` | Chemo-induced killing rate of active/exhausted CAR-T cells | `>= 0` (1 / time) |
+| `d_CAR_loc0` | Natural turnover/death rate of local active CAR-T cells | `> 0` (1 / time) |
+| `D_CARX` | Exhausted CAR-T cell tissue diffusivity | length^2 / time `>= 0` |
+| `d_CARX_loc0` | Natural turnover/death rate of local exhausted CAR-T cells | `> 0` (1 / time) |
 | `d_comp_ij(t)` | Total Variation distance between cell-state proportions of neighbors `i` and `j` | `[0, 1]` |
 | `d_conc_ij(t)` | Maximum weighted Hill-response difference between neighbors `i` and `j` | `[0, 1]` |
 | `d_dens_ij(t)` | Physical volume-fraction dissimilarity between neighbors `i` and `j` | `[0, 1]` |
-| `d_E0`, `d_E_loc0`, `d_EX_loc0` | Natural turnover/death rates of blood, local active, and local exhausted T cells | `> 0` (1 / time) |
-| `d_E_chemo` | Chemo-induced lymphodepletion rate of endogenous T cells | `>= 0` (1 / time) |
-| `d_eff_i,s` | Oxygen- and state-scaled effective biological radiation dose in box `i` | Gy `>= 0` |
-| `d_ij` | Fixed center-to-center distance between neighboring boxes `i` and `j` | length `> 0` |
-| `d_Mac0`, `d_Mac_chemo` | Natural turnover rate and chemo-induced death rate of macrophages | `> 0`, `>= 0` (1 / time) |
-| `d_mem_0` | Natural turnover rate of circulating central memory CAR-T cells | `> 0` (1 / time) |
-| `d_min` | Smallest active octree box side length (governs CFL stability) | length `> 0` |
-| `d_rad_i`, `d_rad_org`, `d_rad_u` | Radiation dose delivered at `t_rad` to box `i`, slow organ `org`, and tissue `u` | Gy `>= 0` |
-| `D_CAR`, `D_CARX` | Active and exhausted CAR-T cell tissue diffusivities | length^2 / time `>= 0` |
 | `D_domain` | Full 3D simulated spatial domain (tumor plus healthy margin) | 3D region in `R^3` |
-| `D_eff_q_i`, `D_eff_q_ij` | Effective diffusivity of substance `q` in box `i`, and harmonic mean across face `(i, j)` | length^2 / time `> 0` |
+| `d_E0` | Natural turnover/death rate of systemic blood T cells | `> 0` (1 / time) |
+| `d_E_chemo` | Chemo-induced lymphodepletion rate of endogenous T cells | `>= 0` (1 / time) |
+| `d_E_loc0` | Natural turnover/death rate of local active T cells | `> 0` (1 / time) |
+| `d_eff_i,s` | Oxygen- and state-scaled effective biological radiation dose in box `i` | Gy `>= 0` |
+| `D_eff_q_i` | Effective diffusivity of substance `q` in box `i` | length^2 / time `> 0` |
+| `D_eff_q_ij` | Harmonic-mean effective diffusivity of substance `q` across face `(i, j)` | length^2 / time `> 0` |
+| `d_EX_loc0` | Natural turnover/death rate of local exhausted T cells | `> 0` (1 / time) |
+| `d_ij` | Fixed center-to-center distance between neighboring boxes `i` and `j` | length `> 0` |
+| `d_Mac0` | Natural turnover rate of macrophages | `> 0` (1 / time) |
+| `d_Mac_chemo` | Chemo-induced death rate of macrophages | `>= 0` (1 / time) |
 | `D_margin(0)` | Initial surrounding healthy-tissue buffer region at `t = 0` | 3D region in `R^3` |
+| `d_mem_0` | Natural turnover rate of circulating central memory CAR-T cells | `> 0` (1 / time) |
+| `d_mem_chemo` | Chemo-induced killing rate of memory CAR-T cells | `>= 0` (1 / time) |
+| `d_min` | Smallest active octree box side length (governs CFL stability) | length `> 0` |
 | `D_mot_s` | Active crawling motility coefficient of integer cell state `s` | length^2 / time `>= 0` |
-| `D_T`, `D_TX` | Active and exhausted endogenous T-cell tissue diffusivities | length^2 / time `>= 0` |
+| `d_rad_i` | Radiation dose delivered at `t_rad` to box `i` | Gy `>= 0` |
+| `d_rad_org` | Equivalent radiation dose delivered at `t_rad` to slow organ `org` | Gy `>= 0` |
+| `d_rad_u` | Equivalent radiation dose delivered at `t_rad` to Friberg tissue `u` | Gy `>= 0` |
+| `D_T` | Active endogenous T-cell tissue diffusivity | length^2 / time `>= 0` |
 | `D_tumor(0)` | Initial 3D tumor mass region segmented from imaging at `t = 0` | 3D region in `R^3` |
+| `D_TX` | Exhausted endogenous T-cell tissue diffusivity | length^2 / time `>= 0` |
 | `Death_out_i,s(t2)` | Count of state `s` cells lost to true death or replaced as dividing parents | integer `>= 0` |
 | `deathWaterRate_i(t)` | Rate of intracellular water released into free fluid by dying cells | volume / time `>= 0` |
 | `dh_q(t, i)` | Centered Hill shift `h_q(t, i) - h_ref_q` for multiplicative hazard modulation | `[-1, 1]` |
 | `Dissim_ij(t)` | Weighted composite dissimilarity between neighbor boxes `i` and `j` | `[0, 1]` |
 | `Dissim_merge` | Maximum pairwise dissimilarity allowed for 8-to-1 octree merging (`< Het_split`) | `(0, 1)` |
 | `DivParent_i,s(t2)` | Count of state `s` parent cells that divided in box `i` during `[t1, t2]` | integer `>= 0` |
-| `dmg_DNA`, `dmg_phys` | Discrete DNA damage level and discrete physical/membrane damage level | integers `0..max_DNA`, `0..max_phys` |
-| `Dmg_org(t)`, `Dmg_org_max` | Current functional damage index of slow organ `org`, and clinical failure ceiling | `>= 0`, `> 0` |
-| `Dose_CAR_loc`, `Dose_CAR_sys` | Instantaneous intratumoral and IV CAR-T bolus doses | cells `>= 0` |
+| `dmg_DNA` | Discrete DNA damage level | integer `0..max_DNA` |
+| `Dmg_org(t)` | Current functional damage index of slow organ `org` | `>= 0` |
+| `Dmg_org_max` | Clinical failure ceiling on damage index of slow organ `org` | `> 0` |
+| `dmg_phys` | Discrete physical/membrane damage level | integer `0..max_phys` |
+| `Dose_CAR_loc` | Instantaneous intratumoral CAR-T bolus dose | cells `>= 0` |
+| `Dose_CAR_sys` | Instantaneous IV CAR-T bolus dose | cells `>= 0` |
 | `Dose_q` | Total amount of substance `q` delivered in an instantaneous local bolus | amount `>= 0` |
-| `dt`, `dt_sub` | Outer discrete simulation time step, and mechanical/fluid sub-step size | time `> 0` |
-| `dV_avail_i`, `dV_fluid_pre_i` | Free fluid available above floor for swelling, and pre-mitosis/swelling free fluid | volume `>= 0` |
-| `dV_mitosis_raw_i`, `dV_mitosis_water_i` | Raw net new cellular volume from division, and capped mitotic water draw | volume `>= 0` |
-| `e1`, `e2` | Stage 1 macro-event label and Stage 2 conditional outcome label | discrete labels |
-| `E_c(t)`, `E_c0` | Systemic tumor-reactive endogenous T-cell pool in blood, and healthy baseline | cells `>= 0`, `> 0` |
-| `E_CAR_c(t)`, `E_CAR_mem(t)` | Circulating effector and central memory CAR-T cell pools in blood | cells `>= 0` |
-| `E_CAR_iA(t)`, `E_CAR_iX(t)` | Local active and exhausted CAR-T cell counts inside box `i` | cells `>= 0` |
+| `dt` | Outer discrete simulation time step | time `> 0` |
+| `dt_sub` | Mechanical/fluid sub-step size | time `> 0` |
+| `dV_avail_i` | Free fluid available above floor for cell swelling in box `i` | volume `>= 0` |
+| `dV_fluid_pre_i` | Pre-mitosis/swelling free fluid available above `VolFluid_min_i` in box `i` | volume `>= 0` |
+| `dV_mitosis_raw_i` | Raw net new cellular volume created by division in box `i` | volume `>= 0` |
+| `dV_mitosis_water_i` | Capped mitotic water volume drawn from free fluid in box `i` | volume `>= 0` |
+| `e1` | Stage 1 macro-event label | discrete label |
+| `e2` | Stage 2 conditional outcome label | discrete label |
+| `E_c(t)` | Systemic tumor-reactive endogenous T-cell pool in blood | cells `>= 0` |
+| `E_c0` | Healthy baseline systemic endogenous T-cell pool in blood | cells `> 0` |
+| `E_CAR_c(t)` | Circulating effector CAR-T cell pool in blood | cells `>= 0` |
+| `E_CAR_iA(t)` | Local active CAR-T cell count inside box `i` | cells `>= 0` |
+| `E_CAR_iX(t)` | Local exhausted CAR-T cell count inside box `i` | cells `>= 0` |
+| `E_CAR_mem(t)` | Circulating central memory CAR-T cell pool in blood | cells `>= 0` |
 | `E_crs_u` | Maximum CRS-driven bone-marrow suppression weight on Friberg lineage `u` | `[0, 1]` |
-| `E_iA(t)`, `E_iX(t)` | Local active and exhausted endogenous T-cell counts inside box `i` | cells `>= 0` |
-| `E_inhib_u(t)`, `E_kill_u(t)` | Fractional stem-cell division inhibition and direct cytotoxic kill rate in tissue `u` | `[0, 1]`, `>= 0` (1/time) |
+| `E_iA(t)` | Local active endogenous T-cell count inside box `i` | cells `>= 0` |
+| `E_inhib_u(t)` | Fractional stem-cell division inhibition in Friberg tissue `u` | `[0, 1]` |
+| `E_iX(t)` | Local exhausted endogenous T-cell count inside box `i` | cells `>= 0` |
+| `E_kill_u(t)` | Direct cytotoxic stem-cell kill rate in Friberg tissue `u` | `>= 0` (1 / time) |
 | `E_s_target(s)` | Expected number of `s_target` cells produced by one cell starting in `s` | `[0, 2]` |
-| `EC50_crs`, `EC50_org_q`, `EC50_q` | Half-maximal concentrations for CRS severity, organ `org` injury, and substance `q` | concentration `> 0` |
-| `ECMamt_i(t)`, `ECMspecVol_i` | Dry ECM mass in box `i`, and hydrated physical volume per unit dry ECM | mass `>= 0`, vol / mass |
-| `ECMdegCoeff_i(t)`, `ECMsynth_i(t)`, `ecmProd_s` | Effective ECM degradation rate, total synthesis rate, and per-cell synthesis rate | 1/time, mass/time, mass/(cell*time) |
-| `Efflux_CAR_i(t)`, `Efflux_T_i(t)` | Exit fluxes of local active CAR-T and endogenous T cells back to blood | cells / time `>= 0` |
-| `Emax_in_u,q`, `Emax_in_int_u,q,r` | Single-drug and 2-way synergy stem-cell inhibition weights in Friberg tissue `u` | `[0, 1]`, real |
-| `Emax_kl_u,q`, `Emax_kl_int_u,q,r` | Single-drug and 2-way synergy direct stem-cell kill rates in Friberg tissue `u` | `>= 0`, real |
+| `EC50_crs` | Half-maximal concentration for effective CRS severity | concentration `> 0` |
+| `EC50_org_q` | Half-maximal concentration for substance `q` injury in organ `org` | concentration `> 0` |
+| `EC50_q` | Half-maximal effective concentration of substance `q` | concentration `> 0` |
+| `ECMamt_i(t)` | Dry ECM mass in box `i` | mass `>= 0` |
+| `ECMdegCoeff_i(t)` | Effective ECM degradation rate in box `i` | `>= 0` (1 / time) |
+| `ecmProd_s` | Per-cell dry ECM synthesis rate of state `s` | mass / (cell*time) `>= 0` |
+| `ECMspecVol_i` | Hydrated physical volume per unit dry ECM mass in box `i` | volume / mass `> 0` |
+| `ECMsynth_i(t)` | Total dry ECM synthesis rate in box `i` | mass / time `>= 0` |
+| `Efflux_CAR_i(t)` | Exit flux of local active CAR-T cells from box `i` back to blood | cells / time `>= 0` |
+| `Efflux_T_i(t)` | Exit flux of local active endogenous T cells from box `i` back to blood | cells / time `>= 0` |
+| `Emax_in_int_u,q,r` | 2-way synergy/antagonism stem-cell inhibition interaction in Friberg tissue `u` | real number |
+| `Emax_in_u,q` | Single-drug stem-cell division inhibition weight in Friberg tissue `u` | `[0, 1]` |
+| `Emax_kl_int_u,q,r` | 2-way synergy/antagonism direct stem-cell kill interaction in Friberg tissue `u` | real number |
+| `Emax_kl_u,q` | Single-drug direct stem-cell kill rate in Friberg tissue `u` | `>= 0` (1 / time) |
 | `Eng_CAR_tot(t)` | Global macrophage-amplified CAR-T target engagement signal | `>= 0` (cells) |
-| `eps_T`, `eps_u` | Scale-invariant cell-density floor (cells/vol) and Friberg mature-count floor | `> 0` |
-| `eta_CAR_inf`, `eta_T` | Maximum fold-increase in CAR-T and T-cell recruitment from `h_lysis` | `>= 0` |
-| `eta_CTLA4_loc`, `eta_PD1`, `eta_PD1_CAR` | Local checkpoint blockade efficiencies on endogenous T cells and CAR-T cells | `[0, 1]` |
-| `eta_dex_CAR`, `eta_dex_crs`, `eta_dex_irAE`, `eta_dex_T` | Steroid (`dex`) suppression of CAR-T, CRS, irAEs, and endogenous T cells | `[0, 1]` |
-| `eta_Mac`, `eta_Mac_lys` | Maximum fold-increases in macrophage recruitment from `phi_dead_i` and `h_lysis` | `>= 0` |
+| `eps_T` | Scale-invariant cell-density floor preventing division by zero | cells / volume `> 0` |
+| `eps_u` | Mature-count floor preventing division by zero in Friberg rebound | `> 0` |
+| `eta_CAR_inf` | Maximum fold-increase in CAR-T blood recruitment from `h_lysis` | `>= 0` |
+| `eta_CTLA4_loc` | Local anti-CTLA-4 checkpoint blockade efficiency on endogenous T cells | `[0, 1]` |
+| `eta_dex_CAR` | Corticosteroid (`dex`) suppression efficiency on CAR-T expansion | `[0, 1]` |
+| `eta_dex_crs` | Corticosteroid (`dex`) suppression efficiency on systemic CRS production | `[0, 1]` |
+| `eta_dex_irAE` | Corticosteroid (`dex`) suppression efficiency on autoimmune irAEs | `[0, 1]` |
+| `eta_dex_T` | Corticosteroid (`dex`) suppression efficiency on endogenous T-cell proliferation | `[0, 1]` |
+| `eta_Mac` | Maximum fold-increase in macrophage recruitment from `phi_dead_i` | `>= 0` |
+| `eta_Mac_lys` | Maximum fold-increase in macrophage recruitment from `h_lysis` | `>= 0` |
+| `eta_PD1` | Local anti-PD-1 checkpoint blockade efficiency on endogenous T cells | `[0, 1]` |
+| `eta_PD1_CAR` | Local anti-PD-1 checkpoint blockade efficiency on CAR-T cells | `[0, 1]` |
+| `eta_T` | Maximum fold-increase in endogenous T-cell blood recruitment from `h_lysis` | `>= 0` |
 | `eta_toci` | Maximum IL-6R blockade efficiency of tocilizumab against CRS | `[0, 1]` |
 | `f_bar_i(t)` | Solid-tumor physical barrier factor (ECM and pressure) on CAR-T entry | `(0, 1]` |
 | `f_int_i` | Fraction of box `i` physically excised (surgery) or killed (ablation) at `t_int` | `[0, 1]` |
+| `F_mig_i_to_j,s(t)` | Integer count of state `s` cells migrating from box `i` to neighbor `j` | integer `>= 0` |
+| `F_mig_out_i,s(t)` | Total integer count of state `s` cells leaving box `i` | integer `>= 0` |
 | `f_niche(t)` | Shared systemic lymphoid homeostatic niche factor for T and CAR-T expansion | `[0, 1]` |
 | `f_water_div` | Water fraction of newly created divided cell volume drawn from free fluid | `(0, 1]` |
-| `F_mig_i_to_j,s(t)`, `F_mig_out_i,s(t)` | Integer count of state `s` cells moving from `i` to `j`, and total leaving `i` | integer `>= 0` |
-| `frac_loc(r -> q, h_O2)`, `frac_met(r -> q)` | Local tumor prodrug conversion fraction and systemic parent-to-metabolite fraction | `[0, 1]` |
-| `G_i(t)` | Complete spatial agent state tuple of grid box `i` at time `t` | tuple |
-| `g_CTLA4`, `g_IL2_c`, `g_IL2_CAR` | Systemic anti-CTLA-4, systemic IL-2, and local CAR-T IL-2 proliferation boosts | `>= 0` |
+| `frac_loc(r -> q, h_O2)` | Local tumor prodrug conversion fraction from parent `r` to metabolite `q` | `[0, 1]` |
+| `frac_met(r -> q)` | Systemic parent-to-metabolite conversion fraction from eliminated `r` to `q` | `[0, 1]` |
+| `g_CTLA4` | Systemic anti-CTLA-4 T-cell priming expansion boost | `>= 0` |
 | `g_hyp_acid_s` | Hypoxic glycolysis (Pasteur effect) acid amplification factor for state `s` | `>= 0` |
-| `g_rec_IL2`, `g_rec_IL2_CAR`, `g_rec_PD1`, `g_rec_PD1_CAR` | IL-2 and anti-PD-1 fold-boosts to T-cell and CAR-T exhaustion recovery | `>= 0` |
+| `G_i(t)` | Complete spatial agent state tuple of grid box `i` at time `t` | tuple |
+| `g_IL2_c` | Systemic IL-2 T-cell priming expansion boost | `>= 0` |
+| `g_IL2_CAR` | Local IL-2 fold-boost to intratumoral CAR-T proliferation | `>= 0` |
+| `g_rec_IL2` | Local IL-2 fold-boost to endogenous T-cell exhaustion recovery | `>= 0` |
+| `g_rec_IL2_CAR` | Local IL-2 fold-boost to CAR-T exhaustion recovery | `>= 0` |
+| `g_rec_PD1` | Local anti-PD-1 fold-boost to endogenous T-cell exhaustion recovery | `>= 0` |
+| `g_rec_PD1_CAR` | Local anti-PD-1 fold-boost to CAR-T exhaustion recovery | `>= 0` |
 | `gamma_debris(s, mode)` | Fraction of pre-death cell volume retained as solid debris on death via `mode` | `(0, 1]` |
-| `gamma_p`, `gamma_u` | Solid pressure steepness exponent and Friberg bone-marrow rebound exponent | `>= 1`, `> 0` |
+| `gamma_p` | Solid mechanical pressure steepness exponent | `>= 1` |
+| `gamma_u` | Friberg bone-marrow/tissue homeostatic rebound exponent | `> 0` |
 | `grad_u_i` | Estimated 3D spatial gradient of field `u` at box center `x_box_i` | vector in `R^3` |
-| `h_add_q(t, i)` | Non-negative additive substance drive (0 at healthy drug-free baseline) | `[0, 1]` |
-| `h_CAR(t, i)`, `h_imm(t, i)` | Ratio-dependent Hill killing responses for CAR-T cells and endogenous T cells | `[0, 1]` |
+| `h_add_q(t, i)` | Non-negative additive substance drive (`0` at healthy drug-free baseline) | `[0, 1]` |
+| `h_CAR(t, i)` | Ratio-dependent Hill killing response for CAR-T cells in box `i` | `[0, 1]` |
 | `h_CRS_eff(t)` | Effective CRS severity Hill signal after tocilizumab blockade | `[0, 1]` |
-| `h_org_q(t)`, `h_q(t, i)`, `h_ref_q`, `h_u,q` | Organ-specific, box-local, healthy-baseline, and Friberg-tissue Hill responses | `[0, 1]` |
+| `h_imm(t, i)` | Ratio-dependent Hill killing response for endogenous T cells in box `i` | `[0, 1]` |
+| `h_org_q(t)` | Organ-specific Hill response of substance `q` for organ `org` | `[0, 1]` |
+| `h_q(t, i)` | Box-local saturating Hill response of substance `q` in box `i` | `[0, 1]` |
+| `h_ref_q` | Physiological healthy-baseline Hill response of substance `q` | `[0, 1]` |
+| `h_u,q` | Tissue-specific Hill response of substance `q` for Friberg tissue `u` | `[0, 1]` |
 | `haz0(s, e1)` | Baseline natural hazard rate of `(s, e1)` under healthy drug-free conditions | `>= 0` (1 / time) |
-| `haz1_chem_i`, `haz1_i`, `haz_cyc_sub_i` | Chemical-only, effective Stage 1, and cycle-branch sub-hazard rates | `>= 0` (1 / time) |
-| `haz_death_CAR_i`, `haz_death_Tcell_i` | Additive Stage 1 death hazards from CAR-T and endogenous T-cell killing | `>= 0` (1 / time) |
+| `haz1_chem_i` | Chemical-only Stage 1 hazard rate before crowding and immune hooks | `>= 0` (1 / time) |
+| `haz1_i` | Effective Stage 1 hazard rate including crowding and immune killing | `>= 0` (1 / time) |
+| `haz_cyc_sub_i` | Individual cell-cycle branch sub-hazard rate inside `cycle_change` | `>= 0` (1 / time) |
+| `haz_death_CAR_i` | Additive Stage 1 death hazard from local active CAR-T killing | `>= 0` (1 / time) |
+| `haz_death_Tcell_i` | Additive Stage 1 death hazard from local active endogenous T-cell killing | `>= 0` (1 / time) |
 | `HazTot_i(s, t)` | Total Stage 1 exit hazard rate from live state `s` in box `i` | `>= 0` (1 / time) |
-| `Het_i(t)`, `Het_split` | Local maximum heterogeneity score of box `i`, and 1-to-8 split threshold | `[0, 1]`, `(0, 1)` |
-| `hill_crs`, `hill_org_q`, `hill_q` | Hill steepness exponents for CRS, organ injury, and substance `q` | `> 0` |
-| `i, j` | Active 3D spatial grid box indices | positive integers |
+| `Het_i(t)` | Local maximum heterogeneity score across neighbors of box `i` | `[0, 1]` |
+| `Het_split` | Heterogeneity threshold triggering a 1-to-8 octree split | `(0, 1)` |
+| `hill_crs` | Hill steepness exponent for effective CRS severity | `> 0` |
+| `hill_org_q` | Hill steepness exponent for substance `q` injury in organ `org` | `> 0` |
+| `hill_q` | Hill steepness exponent for substance `q` | `> 0` |
+| `i` | Active 3D spatial grid box index | positive integer |
 | `Img_i` | Vector of baseline MRI/CT imaging covariates (perfusion, density) in box `i` | real vector |
-| `In_i,s(t2)`, `Out_i,s(t2)` | Counts of cells transitioning into or out of live state `s` (excluding births/deaths) | integer `>= 0` |
+| `In_i,s(t2)` | Count of cells transitioning into live state `s` from other live states (no birth) | integer `>= 0` |
 | `Ind_i(s, c_idx)` | One-hot transition indicator vector for individual cell `c_idx` in state `s` | binary vector |
-| `Influx_CAR_i(t)`, `Influx_T_i(t)` | Blood-to-box extravasation fluxes of CAR-T and endogenous T cells | cells / time `>= 0` |
-| `J_CAR_A_i_to_j`, `J_CAR_X_i_to_j`, `J_TA_i_to_j`, `J_TX_i_to_j` | Directed face fluxes of active/exhausted CAR-T and T cells from `i` to `j` | cells / time `>= 0` |
-| `J_rad_i,s,jump_r`, `jump_r`, `jump_max` | Cell count jumping `jump_r` DNA-damage levels at `t_rad`, jump size, max headroom | integers `>= 0` |
-| `k_act_r(i)`, `k_auto_i`, `k_bind_q(comp)` | Local prodrug activation, passive debris autolysis, and cellular binding rates | `>= 0` (1 / time) |
-| `k_circ_u`, `k_tr_u` | Friberg mature cell clearance rate and stem-cell maturation transit rate | `> 0` (1 / time) |
-| `k_clear_CRS`, `k_clear_i(t)`, `k_phag_i(t)` | Blood CRS clearance, total debris clearance, and phagocytic clearance rates | `>= 0` (1 / time) |
-| `k_decay_q`, `k_deg_0`, `k_deg_max` | Natural substance decay rate, baseline ECM turnover, and max MMP degradation rate | `>= 0` (1 / time) |
-| `k_diff_q(comp1, comp2)` | First-order diffusive PK transfer rate constant from `comp1` to `comp2` | `>= 0` (1 / time) |
-| `k_vasc_q(i)` | Direct capillary blood-to-box exchange rate constant for substance `q` in box `i` | `>= 0` (1 / time) |
-| `N_CAR_target_all_i(t)` | Total cancer plus CAR-target-expressing healthy cells in box `i` (denominator of `r_CAR_i`) | integer `>= 0` |
-| `k_eff_CAR_i`, `k_eff_i`, `k_inf_CAR_i`, `k_inf_i` | Local CAR-T and T-cell tissue exit rates (1/time) and blood entry rates (1/(time*vol)) | `>= 0` |
-| `k_elim_q(t)`, `k_elim_q0`, `k_elim_q_min` | Effective, healthy-baseline, and positive floor central elimination rates of `q` | `> 0` (1 / time) |
-| `k_rep_org`, `k_to_mem` | Slow organ natural repair rate and effector-to-memory CAR-T differentiation rate | `>= 0` (1 / time) |
-| `K_ag`, `K_apc`, `K_bbb_org`, `K_eng`, `K_exh_CAR` | Half-max constants for antigen priming, APC boost, BBB injury, CAR engagement, exhaustion | `> 0` |
-| `K_fluid`, `K_solid` | Effective bulk interstitial fluid stiffness and solid tissue stiffness | pressure `> 0` |
-| `K_mac_crs`, `K_off_org`, `K_prolif_CAR`, `K_react`, `K_vol_s,q` | Half-max constants for macrophage CRS, off-tumor injury, CAR proliferation, reactivation, swelling | `> 0` |
+| `Influx_CAR_i(t)` | Blood-to-box extravasation flux of CAR-T cells into box `i` | cells / time `>= 0` |
+| `Influx_T_i(t)` | Blood-to-box extravasation flux of endogenous T cells into box `i` | cells / time `>= 0` |
+| `j` | Neighboring active 3D spatial grid box index | positive integer |
+| `J_CAR_A_i_to_j` | Directed face flux of active CAR-T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `J_CAR_X_i_to_j` | Directed face flux of exhausted CAR-T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `J_rad_i,s,jump_r` | Integer count of surviving state `s` cells jumping `jump_r` DNA-damage levels at `t_rad` | integer `>= 0` |
+| `J_TA_i_to_j` | Directed face flux of active endogenous T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `J_TX_i_to_j` | Directed face flux of exhausted endogenous T cells from box `i` to neighbor `j` | cells / time `>= 0` |
+| `jump_max` | Maximum remaining upward DNA-damage headroom (`max_DNA - dmg_DNA(s)`) | integer `>= 0` |
+| `jump_r` | Discrete upward `dmg_DNA` jump size at radiation fraction `t_rad` | integer `0..jump_max` |
+| `k_act_r(i)` | Local tumor prodrug activation rate constant of parent drug `r` in box `i` | `>= 0` (1 / time) |
+| `K_ag` | Half-maximal global antigen presentation rate for T-cell priming | antigen-cells / time `> 0` |
+| `K_apc` | Half-maximal macrophage density for antigen-presentation boost | cells / volume `> 0` |
+| `k_auto_i` | Passive non-macrophage dead-debris autolysis rate in box `i` | `>= 0` (1 / time) |
+| `K_bbb_org` | Half-maximal circulating CAR-T pool for blood-brain barrier injury amplification | cells `> 0` |
+| `k_bind_q(comp)` | Local cellular binding/consumption rate constant of substance `q` | `>= 0` (1 / time) |
+| `k_circ_u` | Mature functional cell clearance rate in Friberg tissue `u` | `> 0` (1 / time) |
+| `k_clear_CRS` | Natural blood plasma clearance rate of CRS inflammatory cytokines | `> 0` (1 / time) |
+| `k_clear_i(t)` | Total dead-debris clearance rate (`k_auto_i + k_phag_i(t)`) in box `i` | `>= 0` (1 / time) |
+| `k_decay_q` | Natural chemical/enzymatic inactivation rate constant of substance `q` | `>= 0` (1 / time) |
+| `k_deg_0` | Baseline spontaneous ECM turnover/degradation rate | `>= 0` (1 / time) |
+| `k_deg_max` | Maximum MMP-driven ECM degradation rate | `>= 0` (1 / time) |
+| `k_diff_q(comp1, comp2)` | First-order shared-face diffusive PK transfer rate constant (and `p_body <-> c` rate) | `>= 0` (1 / time) |
+| `k_eff_CAR_i` | Local tissue-to-blood exit rate of active CAR-T cells in box `i` | `>= 0` (1 / time) |
+| `k_eff_i` | Local tissue-to-blood exit rate of active endogenous T cells in box `i` | `>= 0` (1 / time) |
+| `k_elim_q(t)` | Effective organ-dependent central elimination rate of dynamic substance `q` | `> 0` (1 / time) |
+| `k_elim_q0` | Healthy-baseline central elimination rate of dynamic substance `q` | `> 0` (1 / time) |
+| `k_elim_q_min` | Strict positive floor on central elimination rate of dynamic substance `q` | `> 0` (1 / time) |
+| `K_eng` | Half-maximal CAR-target cancer cell density for CRS engagement | cells / volume `> 0` |
+| `K_exh_CAR` | Half-maximal CAR-target cancer cell density for chronic antigen exhaustion | cells / volume `> 0` |
+| `K_fluid` | Effective bulk interstitial fluid stiffness | pressure `> 0` |
+| `k_inf_CAR_i` | Local blood-to-tissue extravasation rate of CAR-T cells per unit volume | `>= 0` (1 / (time*vol)) |
+| `k_inf_i` | Local blood-to-tissue extravasation rate of endogenous T cells per unit volume | `>= 0` (1 / (time*vol)) |
+| `K_mac_crs` | Half-maximal macrophage density for CRS IL-6 amplification | cells / volume `> 0` |
+| `K_off_org` | Half-maximal circulating CAR-T pool for off-tumor healthy organ injury | cells `> 0` |
 | `K_part_q(i)` | Tissue-to-plasma partition coefficient of substance `q` in box `i` | `> 0` |
-| `kap_crs_org`, `kap_irAE_org`, `kap_off_org`, `kap_org_q`, `kap_org_int_q,r`, `kap_rad_org` | Organ `org` injury rate coefficients for CRS, irAE, CAR-T off-tumor, chemo, 2-way chemo, radiation | `>= 0` (or real for `int`) |
-| `kappa_fl_0`, `kappa_fl_i(t)`, `kappa_fl_ij(t)` | Base, local, and harmonic-mean face hydraulic fluid permeabilities | len^2 / (pres*time) `> 0` |
-| `L_lymph_i`, `L_vasc_i` | Lymphatic drainage and vascular hydraulic filtration conductances per unit volume | `>= 0` (1 / (pres*time)) |
-| `L_niche_max`, `L_total_c(t)` | Shared systemic lymphoid carrying capacity and total circulating T + CAR-T pool | cells `> 0`, `>= 0` |
-| `lam_dna1(s)`, `lam_dna2(s)` | Single-track and two-track sub-lethal DNA-break rates from radiation | `>= 0` (1/Gy, 1/Gy^2) |
+| `k_phag_i(t)` | Saturable macrophage phagocytic debris clearance rate in box `i` | `>= 0` (1 / time) |
+| `K_prolif_CAR` | Half-maximal CAR-target cancer cell density for local CAR-T proliferation | cells / volume `> 0` |
+| `K_react` | Half-maximal global CAR-target tumor burden for memory CAR-T reactivation | cells `> 0` |
+| `k_rep_org` | Natural organ repair/regeneration rate of slow organ `org` | `>= 0` (1 / time) |
+| `K_solid` | Effective solid tissue elastic stiffness | pressure `> 0` |
+| `k_to_mem` | Differentiation rate of circulating effector CAR-T into central memory CAR-T | `>= 0` (1 / time) |
+| `k_tr_u` | Stem-cell maturation transit rate in Friberg tissue `u` | `> 0` (1 / time) |
+| `k_vasc_q(i)` | Direct capillary blood-to-box exchange rate constant for substance `q` in box `i` | `>= 0` (1 / time) |
+| `K_vol_s,q` | Half-maximal concentration for substance `q` swelling/shrinkage effect on state `s` | concentration `> 0` |
+| `kap_crs_org` | CRS-driven organ injury rate coefficient for slow organ `org` | `>= 0` (1 / time) |
+| `kap_irAE_org` | Autoimmune irAE organ injury rate coefficient for slow organ `org` | `>= 0` (1 / time) |
+| `kap_off_org` | CAR-T on-target off-tumor injury rate coefficient for slow organ `org` | `>= 0` (1 / time) |
+| `kap_org_int_q,r` | 2-way chemo organ-toxicity interaction parameter for slow organ `org` | real number |
+| `kap_org_q` | Single-drug chemo injury rate coefficient for substance `q` in slow organ `org` | `>= 0` (1 / time) |
+| `kap_rad_org` | Radiation damage scaling coefficient for slow organ `org` | `>= 0` |
+| `kappa_fl_0` | Baseline hydraulic fluid permeability of unobstructed tissue | len^2 / (pres*time) `> 0` |
+| `kappa_fl_i(t)` | Local packing-dependent hydraulic fluid permeability in box `i` | len^2 / (pres*time) `> 0` |
+| `kappa_fl_ij(t)` | Harmonic-mean hydraulic fluid permeability across shared face `(i, j)` | len^2 / (pres*time) `> 0` |
+| `L_lymph_i` | Lymphatic hydraulic drainage conductance per unit volume in box `i` | `>= 0` (1 / (pres*time)) |
+| `L_niche_max` | Shared systemic lymphoid carrying capacity for circulating T + CAR-T pools | cells `> 0` |
+| `L_total_c(t)` | Total circulating lymphocyte pool (`E_c + E_CAR_c + E_CAR_mem`) | cells `>= 0` |
+| `L_vasc_i` | Vascular hydraulic filtration conductance per unit volume in box `i` | `>= 0` (1 / (pres*time)) |
+| `lam_dna1(s)` | Linear (single-track) sub-lethal radiation DNA-break rate for state `s` | `>= 0` (1 / Gy) |
+| `lam_dna2(s)` | Quadratic (two-track) sub-lethal radiation DNA-break rate for state `s` | `>= 0` (1 / Gy^2) |
 | `lineage` | Resident non-cancer healthy cell lineage label | element of `Set_lineages` |
 | `m` | Child sub-box index (`1..8`) during 1-to-8 split or 8-to-1 merge | `1, 2, ..., 8` |
-| `m_crowd(s)`, `m_crowd_imm`, `m_mig`, `m_tr_u` | Crowding exponents (state `s`, immune, crawling) and number of Friberg transit stages | `> 0`, integer `>= 1` |
+| `m_crowd(s)` | Mechanical crowding steepness exponent for cell-cycle entry and reproduction of state `s` | `> 0` |
+| `m_crowd_imm` | Mechanical crowding steepness exponent for local immune proliferation | `> 0` |
+| `m_mig` | Neighbor crowding steepness exponent for active cell crawling | `> 0` |
+| `m_tr_u` | Number of maturation transit compartments in Friberg tissue `u` | integer `>= 1` |
 | `Mac_i(t)` | Continuous active macrophage count inside box `i` | cells `>= 0` |
-| `mat`, `max_DNA`, `max_mat`, `max_phys` | Cellular maturity level, and maximum discrete levels of DNA damage, maturity, physical damage | integers `>= 0` |
+| `mat` | Discrete cellular maturity level (`0` = stem-like, `max_mat` = terminally mature) | integer `0..max_mat` |
+| `max_DNA` | Maximum discrete DNA damage level | positive integer |
+| `max_mat` | Maximum discrete cellular maturity level | integer `>= 0` |
+| `max_phys` | Maximum discrete physical/membrane damage level | positive integer |
 | `MetabIn_q(t)` | Systemic metabolic production rate of active/toxic metabolite `q` in blood `c` | amount / time `>= 0` |
 | `mitosisWaterRate_i(t)` | Rate of free interstitial water drawn by newly divided cells in box `i` | volume / time `>= 0` |
 | `mode` | Cell death pathway label (`apoptosis`, `necrosis`, `ablation_necrosis`, `rad_death`, `immune_lysis`) | discrete label |
-| `mu_adv_s`, `mu_CAR_adv` | Solid-pressure mechanical pushing mobilities of state `s` and CAR-T cells | len^2 / (pres*time) `>= 0` |
-| `mu_ag_exh`, `mu_exh_0`, `mu_exh_CAR_i`, `mu_exh_i`, `mu_pdl1_CAR`, `mu_tonic_CAR`, `mu_tumor_exh` | Antigen, base, total CAR-T, total T-cell, PD-L1, tonic, and tumor-driven exhaustion rates | `>= 0` (1 / time) |
-| `mu_dna_i,s` | Expected sub-lethal `dmg_DNA` jump intensity at `t_rad` | `>= 0` |
-| `mu_rec_0`, `mu_rec_CAR0`, `mu_rec_CAR_i`, `mu_rec_i` | Base and effective exhaustion recovery rates for endogenous T cells and CAR-T cells | `>= 0` (1 / time) |
-| `n_biop`, `n_sub` | Total number of initial biopsies, and number of mechanical/fluid sub-steps per `dt` | positive integers |
-| `N_b,s`, `N_biop_all`, `N_biop_cancer` | Biopsy cell counts (per state `s`, all live cells, all cancer cells) | integers `>= 0` |
-| `N_cancer_i(t)`, `N_healthy_i(t)`, `N_tot_i(t)` | Integer live cancer, resident healthy, and total live cell counts in box `i` | integers `>= 0` |
+| `mu_adv_s` | Solid-pressure mechanical pushing mobility of integer cell state `s` | len^2 / (pres*time) `>= 0` |
+| `mu_ag_exh` | Chronic antigen-overstimulation exhaustion rate of local CAR-T cells | `>= 0` (1 / time) |
+| `mu_CAR_adv` | Solid-pressure mechanical pushing mobility of CAR-T cells | len^2 / (pres*time) `>= 0` |
+| `mu_dna_i,s` | Expected sub-lethal `dmg_DNA` jump intensity at radiation fraction `t_rad` | `>= 0` |
+| `mu_exh_0` | Baseline endogenous T-cell exhaustion rate in tissue | `>= 0` (1 / time) |
+| `mu_exh_CAR_i` | Effective local exhaustion rate of active CAR-T cells in box `i` | `>= 0` (1 / time) |
+| `mu_exh_i` | Effective local exhaustion rate of active endogenous T cells in box `i` | `>= 0` (1 / time) |
+| `mu_pdl1_CAR` | Tumor PD-L1 checkpoint-driven exhaustion rate on CAR-T cells | `>= 0` (1 / time) |
+| `mu_rec_0` | Baseline exhaustion recovery rate of endogenous T cells | `>= 0` (1 / time) |
+| `mu_rec_CAR0` | Baseline exhaustion recovery rate of CAR-T cells | `>= 0` (1 / time) |
+| `mu_rec_CAR_i` | Effective local exhaustion reinvigoration rate of CAR-T cells in box `i` | `>= 0` (1 / time) |
+| `mu_rec_i` | Effective local exhaustion reinvigoration rate of endogenous T cells in box `i` | `>= 0` (1 / time) |
+| `mu_tonic_CAR` | Spontaneous tonic-signaling exhaustion rate of CAR-T cells | `>= 0` (1 / time) |
+| `mu_tumor_exh` | Maximum tumor checkpoint-driven exhaustion rate on endogenous T cells | `>= 0` (1 / time) |
+| `N_b,s` | Live cell count of state `s` measured in biopsy sample `b` | integer `>= 0` |
+| `n_biop` | Total number of initial biopsies collected at `t = 0` | positive integer |
+| `N_biop_all` | Total live cells (cancer plus non-cancer) counted across all biopsies | integer `>= 0` |
+| `N_biop_cancer` | Total live cancer cells counted across all biopsies | integer `>= 0` |
+| `N_cancer_i(t)` | Total integer live cancer cell count in box `i` at time `t` | integer `>= 0` |
 | `N_CAR_pos_i(t)` | Local CAR-target-weighted cancer cell count in box `i` | `>= 0` |
-| `N_est_all_global`, `N_est_all_grid`, `N_est_cancer_global`, `N_est_cancer_grid` | Global-scaling vs. grid-summed initial estimates of total and cancer cells | `>= 0` |
-| `N_i,clone(t)`, `N_i,s(t)`, `N_i,s_local(t2)`, `N_i,s_surv`, `N_vec_i(t)` | Per-clone, per-state, post-Markov, post-radiation-survival counts, and full count vector | integers `>= 0` |
+| `N_CAR_target_all_i(t)` | Total cancer plus CAR-target-expressing healthy cells in box `i` (denominator of `r_CAR_i`) | integer `>= 0` |
+| `N_est_all_global` | Global-scaling initial estimate of total live cells in the tumor | `>= 0` |
+| `N_est_all_grid` | Grid-summed initial estimate of total live cells in the tumor | `>= 0` |
+| `N_est_cancer_global` | Global-scaling initial estimate of total cancer cells in the tumor | `>= 0` |
+| `N_est_cancer_grid` | Grid-summed initial estimate of total cancer cells in the tumor | `>= 0` |
+| `N_healthy_i(t)` | Total integer live resident healthy cell count in box `i` at time `t` | integer `>= 0` |
+| `N_i,clone(t)` | Total live cancer cells belonging to genetic clone `clone` in box `i` | integer `>= 0` |
+| `N_i,s(t)` | Integer count of live cells in state `s` inside box `i` at time `t` | integer `>= 0` |
+| `N_i,s_local(t2)` | Count of state `s` cells in box `i` after local Markov step and before migration | integer `>= 0` |
+| `N_i,s_surv` | Surviving integer count of state `s` cells after prompt radiation kill at `t_rad` | integer `>= 0` |
+| `n_sub` | Number of mechanical/fluid sub-steps per outer time step `dt` | integer `>= 1` |
+| `N_tot_i(t)` | Total integer live cell count (cancer plus resident healthy) in box `i` | integer `>= 0` |
+| `N_vec_i(t)` | Vector of integer live cell counts across all states in box `i` | vector of integers `>= 0` |
 | `Nbr_i(t)` | Set of active leaf grid boxes sharing a face with box `i` | subset of `Set_grid_active(t)` |
 | `netFluidEx_i(t)` | Conservative net interstitial fluid volume exchange rate into box `i` | volume / time |
-| `OER_factor_i`, `OER_max` | Local oxygen enhancement factor `(0, 1]` and maximum OER ratio (typically `2.5` to `3.0`) | `(0, 1]`, `> 1` |
-| `Omega_i`, `omega_ref_q` | Fixed 3D cuboidal boundary of box `i`, and AMR refinement weight for substance `q` | 3D box, `[0, 1]` |
+| `OER_factor_i` | Local oxygen enhancement factor scaling effective radiation dose in box `i` | `(0, 1]` |
+| `OER_max` | Maximum Oxygen Enhancement Ratio (typically `2.5` to `3.0`) | `> 1` |
+| `Omega_i` | Fixed 3D cuboidal spatial boundary of box `i` | 3D box |
+| `omega_ref_q` | AMR refinement importance weight for substance `q` | `[0, 1]` |
 | `org` | Slow or non-dividing healthy organ index (`heart, kidney, liver, nerves, lung, gut, neuro`) | organ label |
+| `Out_i,s(t2)` | Count of cells transitioning out of live state `s` to other live states (no death/birth) | integer `>= 0` |
 | `P` | Parent box index formed by an 8-to-1 octree merge | grid index |
-| `P_0`, `P_cap_eff`, `P_fluid_i(t)`, `P_lymph`, `P_solid_i(t)` | Baseline fluid, effective capillary, local fluid, lymphatic threshold, and local solid pressures | pressure |
-| `p_acid_s`, `p_mmp_Mac`, `p_mmp_s` | Baseline per-cell aerobic acid secretion and MMP secretion rates | amount / (cell*time) `>= 0` |
+| `P_0` | Baseline homeostatic interstitial fluid pressure | pressure |
+| `p_acid_s` | Baseline per-cell aerobic acid secretion rate of state `s` | amount / (cell*time) `>= 0` |
 | `p_body` | Non-tumor peripheral body PK compartment | compartment label |
-| `p_car`, `p_imm` | Hill steepness exponents for CAR-T and endogenous T-cell ratio killing | `> 0` |
+| `P_cap_eff` | Effective transvascular capillary driving pressure (hydrostatic minus oncotic) | pressure |
+| `p_car` | Hill steepness exponent for CAR-T ratio-dependent killing | `> 0` |
 | `p_evade(clone)` | Immune-evasion / checkpoint expression strength of cancer clone | `[0, 1]` |
+| `P_fluid_i(t)` | Local interstitial fluid pressure inside box `i` | pressure |
+| `p_imm` | Hill steepness exponent for endogenous T-cell ratio-dependent killing | `> 0` |
 | `p_init_i,s` | Interpolated initial fraction of live cells in state `s` inside box `i` at `t = 0` | `[0, 1]` |
-| `p_jump_i,s(jump_r)`, `p_lethal_i,s` | Truncated-Poisson DNA jump probability and LQ prompt lethal kill probability at `t_rad` | `[0, 1]` |
-| `p_mig_i,s(t)`, `p_mig_ij,s(t)` | Out-migration exit probability and conditional neighbor choice probability | `[0, 1]` |
+| `p_jump_i,s(jump_r)` | Truncated-Poisson probability of jumping `jump_r` DNA-damage levels at `t_rad` | `[0, 1]` |
+| `p_lethal_i,s` | Linear-Quadratic prompt lethal radiation kill probability at `t_rad` | `[0, 1]` |
+| `P_lymph` | One-way lymphatic drainage valve pressure threshold | pressure |
+| `p_mig_i,s(t)` | Total out-migration exit probability of state `s` from box `i` in `[t, t + dt]` | `[0, 1]` |
+| `p_mig_ij,s(t)` | Conditional probability that a migrating state `s` cell picks neighbor `j` | `[0, 1]` |
+| `p_mmp_Mac` | Per-macrophage MMP enzyme secretion rate | amount / (cell*time) `>= 0` |
+| `p_mmp_s` | Per-cell MMP enzyme secretion rate of live state `s` | amount / (cell*time) `>= 0` |
+| `P_solid_i(t)` | Local solid mechanical compressive pressure inside box `i` | pressure `>= 0` |
 | `Perfusion_scan(x)` | Blood perfusion intensity at 3D point `x` from baseline MRI/CT scan | `>= 0` |
 | `phase` | Discrete cell-cycle phase (`G0`, `G1`, `S`, `G2M`, `sen`) | discrete label |
-| `phi_0`, `phi_max_i`, `phi_solid_i(t)` | Stress-free threshold, max solid packing ceiling, and current solid volume fraction | `[0, 1]` or `>= 0` |
-| `phi_crowd_i(s, t)`, `phi_crowd_imm_i(t)` | Mechanical contact-inhibition crowding factors for state `s` and immune proliferation | `[0, 1]` |
-| `phi_dead_i(t)`, `phi_ecm_i(t)`, `phi_ecm_ij(t)` | Local dead-debris fraction, local ECM fraction, and face-average ECM fraction | `>= 0` |
+| `phi_0` | Stress-free solid packing threshold for solid mechanical pressure | `[0, phi_max_i)` |
+| `phi_crowd_i(s, t)` | Mechanical contact-inhibition crowding factor for integer cell state `s` | `[0, 1]` |
+| `phi_crowd_imm_i(t)` | Mechanical contact-inhibition crowding factor for local immune proliferation | `[0, 1]` |
+| `phi_dead_i(t)` | Local dead-debris volume fraction (`VolDead_i / V_geom_i`) in box `i` | `>= 0` |
+| `phi_ecm_i(t)` | Local ECM volume fraction (`VolECM_i / V_geom_i`) in box `i` | `>= 0` |
+| `phi_ecm_ij(t)` | Average ECM volume fraction across shared face `(i, j)` | `>= 0` |
 | `phi_evade_i(t)` | Tumor-weighted local immune-evasion level in box `i` | `[0, 1]` |
-| `phi_m50`, `phi_rec_Mac` | Half-saturation debris fractions for macrophage phagocytosis and recruitment | `> 0` |
-| `Prob1_i`, `Prob2_i`, `Prob3_i` | Stage 1, Stage 2, and Stage 3 conditional Markov transition probabilities | `[0, 1]` |
+| `phi_m50` | Half-saturation dead-debris volume fraction for macrophage phagocytosis | `> 0` |
+| `phi_max_i` | Maximum physical solid packing fraction ceiling in box `i` | `(0, 1]` |
+| `phi_rec_Mac` | Half-maximal dead-debris volume fraction for macrophage recruitment | `> 0` |
+| `phi_solid_i(t)` | Local solid volume fraction (`(V_phys_i - VolFluid_i) / V_geom_i`) in box `i` | `>= 0` |
+| `Prob1_i` | Stage 1 conditional Markov macro-event probability in box `i` | `[0, 1]` |
+| `Prob2_i` | Stage 2 conditional Markov intermediate-outcome probability in box `i` | `[0, 1]` |
+| `Prob3_i` | Stage 3 conditional Markov post-mutation/division damage probability in box `i` | `[0, 1]` |
 | `Prod_q(t, i)` | Local production/release rate of Category 3 substance `q` in box `i` | amount / time `>= 0` |
-| `Prolif_CAR_i(t)`, `Prolif_T_i(t)` | Local proliferation rates of active CAR-T and endogenous T cells in box `i` | cells / time `>= 0` |
-| `psi_kidney_q`, `psi_liver_q` | Renal and hepatic elimination sensitivity fractions for dynamic substance `q` | `[0, 1]` |
+| `Prolif_CAR_i(t)` | Local antigen-driven proliferation rate of active CAR-T cells in box `i` | cells / time `>= 0` |
+| `Prolif_T_i(t)` | Local IL-2-driven proliferation rate of active endogenous T cells in box `i` | cells / time `>= 0` |
+| `psi_kidney_q` | Renal elimination sensitivity fraction for dynamic substance `q` | `[0, 1]` |
 | `psi_lim_i` | Scalar slope limiter for monotone sub-grid reconstruction during 1-to-8 split | `[0, 1]` |
-| `q, r` | Modeled substance indices (`q, r in Set_sub`) | substance labels |
-| `Q_fl_i_to_j`, `Q_raw_i_to_j`, `Q_out_raw_i` | Limited and raw directed Darcy fluid fluxes, and total raw fluid outflow | volume / time `>= 0` |
+| `psi_liver_q` | Hepatic elimination sensitivity fraction for dynamic substance `q` | `[0, 1]` |
+| `q` | Primary modeled substance index (`q in Set_sub`) | substance label |
+| `Q_fl_i_to_j` | Outflow-limited directed Darcy fluid flux from box `i` to neighbor `j` | volume / time `>= 0` |
 | `Q_inj_i(t)` | External physical liquid volume injection rate into box `i` (drug or CAR-T carrier) | volume / time `>= 0` |
-| `Q_lymph_eff_i`, `Q_lymph_i(t)` | Limited and raw one-way lymphatic fluid drainage rates from box `i` | volume / time `>= 0` |
-| `Q_vasc_eff_i`, `Q_vasc_i(t)`, `Q_vasc_in_i`, `Q_vasc_out_i` | Limited, raw net, raw inflow, and raw outflow transvascular fluid rates | volume / time |
-| `r50_car`, `r50_imm`, `r_CAR_i(t)`, `r_imm_i(t)` | Half-max and current effector-to-target ratios for CAR-T and endogenous T cells | `> 0`, `>= 0` |
-| `r_crawl_ij,s`, `r_mig_ij,s`, `r_push_ij,s`, `R_mig_i,s` | Crawling, total, pushing, and summed out-migration rates from box `i` | `>= 0` (1 / time) |
-| `r_homeo_CAR`, `r_homeo_mem`, `r_react` | Homeostatic CAR-T/memory expansion rates and memory reactivation rate | `>= 0` (1 / time) |
-| `R_CAR`, `R_CAR_inj`, `R_CAR_loc`, `R_CAR_sys` | Total, per-box local, total local, and systemic IV CAR-T delivery rates | cells / time `>= 0` |
-| `R_q`, `R_q_inj`, `R_q_loc`, `R_q_sys`, `R_vol_inj` | Total, per-box, total local, systemic substance rates (amt/time), and liquid rate (vol/time) | `>= 0` |
-| `rate2_i`, `rate3_i` | Decoupled positive Stage 2 and Stage 3 instantaneous transition rates | `>= 0` |
+| `Q_lymph_eff_i` | Outflow-limited one-way lymphatic fluid drainage rate from box `i` | volume / time `>= 0` |
+| `Q_lymph_i(t)` | Raw one-way lymphatic fluid drainage rate from box `i` | volume / time `>= 0` |
+| `Q_out_raw_i` | Total raw outgoing fluid flux leaving box `i` across all channels | volume / time `>= 0` |
+| `Q_raw_i_to_j` | Raw unlimited directed Darcy fluid flux from box `i` to neighbor `j` | volume / time `>= 0` |
+| `Q_vasc_eff_i` | Outflow-limited net transvascular fluid filtration rate into box `i` | volume / time |
+| `Q_vasc_i(t)` | Raw net transvascular Starling fluid filtration rate into box `i` | volume / time |
+| `Q_vasc_in_i` | Non-negative raw transvascular fluid inflow rate into box `i` | volume / time `>= 0` |
+| `Q_vasc_out_i` | Non-negative raw transvascular fluid reabsorption outflow rate from box `i` | volume / time `>= 0` |
+| `r` | Secondary modeled substance index for pairwise interactions (`r in Set_sub`) | substance label |
+| `r50_car` | Half-maximal CAR-T effector-to-target ratio for killing | `> 0` |
+| `r50_imm` | Half-maximal endogenous T-cell effector-to-target ratio for killing | `> 0` |
+| `R_CAR` | Total CAR-T delivery rate (IV plus intratumoral) | cells / time `>= 0` |
+| `r_CAR_i(t)` | Local active CAR-T effector-to-target ratio in box `i` | `>= 0` |
+| `R_CAR_inj` | Direct intratumoral CAR-T injection rate into box `i` | cells / time `>= 0` |
+| `R_CAR_loc` | Total local intratumoral CAR-T injection rate across all depot boxes | cells / time `>= 0` |
+| `R_CAR_sys` | Systemic IV CAR-T infusion rate into blood pool `E_CAR_c` | cells / time `>= 0` |
+| `r_crawl_ij,s` | Active crawling out-migration rate of state `s` from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `r_homeo_CAR` | Homeostatic blood expansion rate of circulating effector CAR-T cells | `>= 0` (1 / time) |
+| `r_homeo_mem` | Homeostatic blood expansion rate of circulating central memory CAR-T cells | `>= 0` (1 / time) |
+| `r_imm_i(t)` | Local active endogenous T-cell effector-to-target ratio in box `i` | `>= 0` |
+| `R_mig_i,s` | Summed out-migration rate of state `s` across all faces of box `i` | `>= 0` (1 / time) |
+| `r_mig_ij,s` | Total out-migration rate (`r_crawl_ij,s + r_push_ij,s`) from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `r_push_ij,s` | Solid-pressure pushing out-migration rate of state `s` from box `i` to neighbor `j` | `>= 0` (1 / time) |
+| `R_q` | Total administration rate of substance `q` (IV plus intratumoral) | amount / time `>= 0` |
+| `R_q_inj` | Direct intratumoral injection rate of substance `q` into box `i` | amount / time `>= 0` |
+| `R_q_loc` | Total local intratumoral injection rate of substance `q` across all depot boxes | amount / time `>= 0` |
+| `R_q_sys` | Systemic IV administration rate of substance `q` into blood `c` | amount / time `>= 0` |
+| `r_react` | Antigen-driven reactivation rate of memory CAR-T cells back into effectors | `>= 0` (1 / time) |
+| `R_vol_inj` | Total physical liquid carrier volume injection rate of needle depot | volume / time `>= 0` |
+| `rate2_i` | Decoupled positive Stage 2 instantaneous transition rate in box `i` | `>= 0` |
+| `rate3_i` | Decoupled positive Stage 3 instantaneous transition rate in box `i` | `>= 0` |
 | `rew(s -> s_next, s_target)` | Number of live `s_target` cells produced by transition `s -> s_next` | `{0, 1, 2}` |
-| `rf_CAR`, `rf_q`, `rf_vasc_q` | Convective fluid drag/sieving factors for CAR-T cells, tissue solutes, and vessels | `[0, 1]` |
-| `rho_CAR_loc`, `rho_prime_0`, `rho_prime_eff`, `rho_T_loc` | Local CAR-T, base/effective systemic T-cell, and local IL-2 T-cell expansion rates | `>= 0` (1 / time) |
-| `s, s_next` | Discrete cell state indices (`s in Set_live`, `s_next in Set_total`) | discrete states |
-| `s_E`, `s_Mac_i` | Baseline systemic T-cell production (cells/time) and macrophage influx (cells/(vol*time)) | `>= 0` |
+| `rf_CAR` | Passive interstitial fluid-drag carry factor for CAR-T cells | `[0, 1]` |
+| `rf_q` | Interstitial tissue convective sieving factor for substance `q` | `[0, 1]` |
+| `rf_vasc_q` | Transvascular capillary-wall convective sieving factor for substance `q` | `[0, 1]` |
+| `rho_CAR_loc` | Maximum local antigen-driven CAR-T proliferation rate | `>= 0` (1 / time) |
+| `rho_prime_0` | Baseline systemic antigen-driven endogenous T-cell priming rate | `>= 0` (1 / time) |
+| `rho_prime_eff` | Immunotherapy- and steroid-modulated systemic T-cell priming rate | `>= 0` (1 / time) |
+| `rho_T_loc` | Maximum local IL-2-driven endogenous T-cell proliferation rate | `>= 0` (1 / time) |
+| `s` | Source discrete live cell state index (`s in Set_live`) | discrete state |
+| `s_E` | Baseline systemic bone-marrow/lymphoid production rate of naive T cells | cells / time `>= 0` |
+| `s_Mac_i` | Baseline vascular macrophage influx rate per unit grid volume in box `i` | cells / (vol*time) `>= 0` |
+| `s_next` | Target discrete outcome state index (`s_next in Set_total`) | discrete state |
 | `s_rad(s)` | Intrinsic radiosensitivity multiplier of cell state `s` | `> 0` |
-| `Set_cancer`, `Set_healthy`, `Set_live`, `Set_sen` | Live cancer, live resident healthy, combined live, and senescent state sets | finite sets |
-| `Set_clones`, `Set_lineages`, `Set_death`, `Set_single`, `Set_tuple`, `Set_total` | Clone labels, healthy lineages, death outcomes, single states, daughter tuples, full target space | finite sets |
-| `Set_comp`, `Set_Nc`, `Set_Np`, `Set_Sc`, `Set_Sp` | All PK compartments, well/poorly perfused box sets, combined central/peripheral sets | finite sets |
-| `Set_grid_active(t)`, `Set_grid_tumor`, `Set_int`, `Set_loc_q` | Active leaf boxes, initial tumor boxes, intervention boxes, local-ODE injection boxes | finite sets |
-| `Set_sub`, `Set_sub_dyn`, `Set_sub_endo`, `Set_sub_homeo` | All substances, and Category 1 (dynamic), Category 3 (endogenous), Category 2 (homeostatic) sets | finite sets |
-| `sigma_CRS`, `sigma_CRS_IL2`, `sigma_CRS_off` | Systemic CRS cytokine release rates from tumor engagement, IL-2, and off-tumor CAR-T | conc / (cell*time) `>= 0` |
-| `sigma_lysis(mode)`, `sigma_sasp_s` | Lysis/DAMP release per dead volume and SASP secretion rate per senescent cell | `>= 0` |
-| `Stem_u(t)`, `Tr_u,idx(t)` | Friberg proliferating stem-cell pool and maturation transit compartment `idx` | count or conc `>= 0` |
+| `Set_cancer` | Set of all discrete live cancer cell states | finite set |
+| `Set_clones` | Set of all modeled cancer genetic clone labels | finite set |
+| `Set_comp` | Set of all PK compartments (`{p_body, c, c_non} U Set_grid_active(t)`) | finite set |
+| `Set_death` | Set of all cell death outcome states `(death, mode)` | finite set |
+| `Set_grid_active(t)` | Set of all currently active leaf 3D grid box indices at time `t` | finite set |
+| `Set_grid_tumor` | Set of active grid boxes lying inside the initial tumor at `t = 0` | finite set |
+| `Set_healthy` | Set of all discrete live resident healthy cell states | finite set |
+| `Set_int` | Set of 3D grid boxes targeted by surgery or local ablation | finite set |
+| `Set_lineages` | Set of all modeled resident healthy tissue cell lineage labels | finite set |
+| `Set_live` | Combined set of all live integer cell states (`Set_cancer U Set_healthy`) | finite set |
+| `Set_loc_q` | Set of active grid boxes running local ODEs for locally injected substance `q` | finite set |
+| `Set_Nc` | Set of well-perfused active grid boxes | subset of `Set_grid_active(t)` |
+| `Set_Np` | Set of poorly perfused active grid boxes | subset of `Set_grid_active(t)` |
+| `Set_Sc` | Combined central compartment set (`{c, c_non} U Set_Nc`) | finite set |
+| `Set_sen` | Subset of all live senescent cell states (`phase(s) = sen`) | subset of `Set_live` |
+| `Set_single` | Combined set of single live states and death states (`Set_live U Set_death`) | finite set |
+| `Set_Sp` | Combined peripheral compartment set (`{p_body} U Set_Np`) | finite set |
+| `Set_sub` | Set of all modeled chemical substances across all three PK categories | finite set |
+| `Set_sub_dyn` | Category 1 dynamic substances (chemo, active systemic metabolites, biologics) | partition of `Set_sub` |
+| `Set_sub_endo` | Category 3 endogenous / tumor-produced substances (`MMP`, `acid`, `lysis`, local prodrugs) | partition of `Set_sub` |
+| `Set_sub_homeo` | Category 2 homeostatic arterial-clamped substances (`O2`, glucose, nutrients) | partition of `Set_sub` |
+| `Set_total` | Full Markov target outcome space (`Set_single U Set_tuple`) | finite set |
+| `Set_tuple` | Set of all valid daughter-cell pairs `(s_d1, s_d2)` produced by cell division | finite set |
+| `sigma_CRS` | Systemic CRS cytokine release rate per engaged tumor CAR-T unit | conc / (cell*time) `>= 0` |
+| `sigma_CRS_IL2` | Systemic CRS cytokine release rate from high-dose IL-2 T-cell activation | conc / (cell*time) `>= 0` |
+| `sigma_CRS_off` | Systemic CRS cytokine release rate from off-tumor circulating CAR-T engagement | conc / (cell*time) `>= 0` |
+| `sigma_lysis(mode)` | Lysis/DAMP signal release intensity per unit lysed cell volume for `mode` | amount / volume `>= 0` |
+| `sigma_sasp_s` | Continuous SASP signal secretion rate per senescent cell `s in Set_sen` | amount / (cell*time) `>= 0` |
+| `Stem_u(t)` | Proliferating stem-cell pool in Friberg fast-renewing tissue `u` | count or conc `>= 0` |
 | `Suit_ij,s(t)` | Dimensionless neighbor crawling suitability/resistance factor from `i` to `j` | `>= 0` |
 | `Surv_i(s, t1, t)` | Survival probability that no Stage 1 event happens to state `s` in `[t1, t]` | `(0, 1]` |
-| `t`, `T`, `t_int`, `t_rad` | Current simulation time, total horizon, surgery/ablation time, radiation fraction time | time `>= 0` |
-| `T_nbr_flux_iA(t)`, `T_nbr_flux_iX(t)` | Net conservative neighbor fluxes of active and exhausted T cells into box `i` | cells / time |
-| `targetCellSize_i,s(t)`, `tau_vol_s` | Target individual cell volume and exponential volume-response lag time | volume `> 0`, time `> 0` |
+| `t` | Current simulation time | time `>= 0` |
+| `T` | Total simulation time horizon | time `> 0` |
+| `t_int` | Scheduled discrete surgical resection or local ablation time | time `>= 0` |
+| `T_nbr_flux_iA(t)` | Net conservative neighbor flux of active endogenous T cells into box `i` | cells / time |
+| `T_nbr_flux_iX(t)` | Net conservative neighbor flux of exhausted endogenous T cells into box `i` | cells / time |
+| `t_rad` | Scheduled discrete fractionated radiotherapy delivery time | time `>= 0` |
+| `targetCellSize_i,s(t)` | Substance-dependent target individual cell volume of state `s` in box `i` | volume `> 0` |
 | `tau_mig_i,s(t)` | Integrated out-migration hazard of state `s` over `[t, t + dt]` | `>= 0` |
+| `tau_vol_s` | Exponential relaxation lag time constant for osmotic cell volume adjustment | time `> 0` |
 | `tol_loc_q` | Concentration tolerance for a well-perfused box to exit `Set_loc_q` | concentration `> 0` |
+| `Tr_u,idx(t)` | Maturation transit compartment `idx` (`1..m_tr_u`) in Friberg tissue `u` | count or conc `>= 0` |
 | `Trans_i(s, s_next)` | Full one-step Markov transition probability from `s` to `s_next` in box `i` | `[0, 1]` |
-| `TrueDeath_ablate_i,s`, `TrueDeath_i,s(t2, mode)`, `TrueDeath_rad_i,s` | True cell death counts from ablation, Markov step (excluding dividing parents), and radiation | integers `>= 0` |
-| `u`, `u_floor` | Fast-renewing Friberg tissue label (or dummy integration/field variable), and AMR floor | label, `>= 0` |
-| `V_cell_b`, `V_cell_biop`, `V_cell_i0`, `V_cell_tumor` | Usable cellular volumes (biopsy `b`, all biopsies, box `i` at `t=0`, whole tumor at `t=0`) | volume `>= 0` |
+| `TrueDeath_ablate_i,s` | Integer count of state `s` cells killed instantaneously by local ablation at `t_int` | integer `>= 0` |
+| `TrueDeath_i,s(t2, mode)` | Integer count of state `s` cells that truly died via `mode` in Markov step (excludes dividing parents) | integer `>= 0` |
+| `TrueDeath_rad_i,s` | Integer count of state `s` cells killed instantaneously by prompt radiation hit at `t_rad` | integer `>= 0` |
+| `u` | Fast-renewing Friberg tissue label (or dummy integration/field variable in context) | tissue label |
+| `u_floor` | Hard physical lower density floor for monotone octree split reconstruction | `>= 0` |
+| `V_cell_b` | Usable cellular volume of biopsy sample `b` | volume `>= 0` |
+| `V_cell_biop` | Combined usable cellular volume across all biopsy samples | volume `> 0` |
+| `V_cell_i0` | Initial cellular volume of grid box `i` from imaging at `t = 0` | volume `>= 0` |
+| `V_cell_tumor` | Total cellular volume of the tumor mass from imaging at `t = 0` | volume `> 0` |
 | `V_drain_max_i` | Maximum free fluid volume safely drainable from box `i` above `VolFluid_min_i` | volume `>= 0` |
-| `V_geom_i`, `V_max_box`, `V_min_box`, `V_phys_i(t)` | Fixed box volume, merge ceiling, split floor, and actual physical tissue volume | volume `> 0` (or `>= 0`) |
-| `VolCell_i`, `VolDead_b`, `VolDead_i`, `VolDead_inflow_i`, `VolECM_b`, `VolECM_i`, `VolFluid_i`, `VolFluid_min_i`, `VolOther_i` | Physical volumes of cells, dead debris, ECM, free fluid (and floor), and other space | volume `>= 0` |
-| `w_CAR_i`, `w_inj_q,i` | Spatial depot weights for intratumoral CAR-T and drug injection | `[0, 1]`, sum to 1 |
-| `w_comp`, `w_conc`, `w_dens` | Weights combining composition, concentration, and density in `Dissim_ij` | `[0, 1]`, sum to 1 |
+| `V_geom_i` | Fixed geometric volume of grid box `i` | volume `> 0` |
+| `V_max_box` | Maximum permitted merged octree box volume | volume `> 0` |
+| `V_min_box` | Minimum permitted split octree box volume | volume `> 0` |
+| `V_phys_i(t)` | Actual physical tissue volume of all contents inside box `i` at time `t` | volume `>= 0` |
+| `VolCell_i` | Physical volume of all live cells (integer Markov plus continuous immune pools) in box `i` | volume `>= 0` |
+| `VolDead_b` | Volume of dead necrotic debris measured in biopsy sample `b` | volume `>= 0` |
+| `VolDead_i` | Physical volume of uncleared dead cell debris inside box `i` | volume `>= 0` |
+| `VolDead_inflow_i` | New solid dead-debris volume added to `VolDead_i` in one step | volume `>= 0` |
+| `VolECM_b` | Volume of extracellular matrix scaffolding measured in biopsy sample `b` | volume `>= 0` |
+| `VolECM_i` | Physical hydrated volume of extracellular matrix inside box `i` | volume `>= 0` |
+| `VolFluid_i` | Physical volume of free interstitial fluid inside box `i` | volume `>= 0` |
+| `VolFluid_min_i` | Minimum non-drainable free interstitial fluid floor in box `i` | volume `>= 0` |
+| `VolOther_i` | Physical volume of other explicitly modeled acellular space (e.g., vessel lumens) in box `i` | volume `>= 0` |
+| `w_CAR_i` | Spatial depot weight for direct intratumoral CAR-T injection into box `i` | `[0, 1]`, sums to 1 |
+| `w_comp` | Weight of cell-state composition distance `d_comp_ij` in `Dissim_ij` | `[0, 1]`, sums to 1 |
+| `w_conc` | Weight of microenvironment Hill distance `d_conc_ij` in `Dissim_ij` | `[0, 1]`, sums to 1 |
+| `w_dens` | Weight of physical volume-fraction distance `d_dens_ij` in `Dissim_ij` | `[0, 1]`, sums to 1 |
 | `w_imm(mode)` | Immunogenicity weight of death pathway `mode` for systemic T-cell priming | `>= 0` |
-| `w_split_m(u)` | Conservative child split weight (`m = 1..8`) reconstructed for field `u` | `[0, 1]`, sum to 1 |
-| `W_marrow(t)`, `W_marrow0`, `W_u(t)`, `W_u0`, `W_u_crit` | Bone-marrow proxy and Friberg mature functional cell count, baseline, and safety floor | `>= 0`, `> 0` |
-| `weight2_i`, `weight3_i` | Normalized instantaneous Stage 2 and Stage 3 outcome weights | `[0, 1]` |
-| `x`, `x_box_i`, `x_center`, `x_coord_b` | 3D position vector, box `i` center, tumor reference center, biopsy `b` coordinate | 3D point in `R^3` |
+| `w_inj_q,i` | Spatial depot weight for direct intratumoral injection of substance `q` into box `i` | `[0, 1]`, sums to 1 |
+| `W_marrow(t)` | Bone-marrow health proxy count (`W_lymphocytes` or `W_neutrophils`) fed into immune supply | `>= 0` |
+| `W_marrow0` | Healthy baseline bone-marrow proxy count | `> 0` |
+| `w_split_m(u)` | Conservative child split weight (`m = 1..8`) reconstructed for field `u` | `[0, 1]`, sums to 1 |
+| `W_u(t)` | Mature functional cell count or concentration in Friberg tissue `u` | `>= 0` |
+| `W_u0` | Healthy baseline mature functional level in Friberg tissue `u` | `> 0` |
+| `W_u_crit` | Clinical minimum safety floor on mature level `W_u(t)` in Friberg tissue `u` | `> 0` |
+| `weight2_i` | Normalized instantaneous Stage 2 outcome weight in box `i` | `[0, 1]` |
+| `weight3_i` | Normalized instantaneous Stage 3 outcome weight in box `i` | `[0, 1]` |
+| `x` | 3D spatial position vector `(x1, x2, x3)` | 3D point in `R^3` |
+| `x_box_i` | 3D center coordinate of grid box `i` | 3D point in `D_domain` |
+| `x_center` | Reference center of the tumor (lowest perfusion point) | 3D point in `D_tumor(0)` |
+| `x_coord_b` | 3D spatial coordinate of biopsy sample `b` | 3D point in `D_tumor(0)` |
 
 ---
 
