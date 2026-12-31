@@ -2683,9 +2683,9 @@ Together, this strict causal sequence keeps PK linear inside each step, eliminat
 
 | Symbol | Meaning | Unit or Range |
 | :--- | :--- | :--- |
-| `t` | Current simulation time | time `>= 0`, `> 0`, `> 0` |
-| `dt` | Outer discrete time step size | time `>= 0`, `> 0`, `> 0` |
-| `T` | Total simulation horizon | time `>= 0`, `> 0`, `> 0` |
+| `t` | Current simulation time | time `>= 0` |
+| `dt` | Outer discrete time step size | `> 0` |
+| `T` | Total simulation horizon | `> 0` |
 | `u` (inside integrals) | Dummy continuous time variable inside `[t, t + dt]` | `[t, t + dt]` |
 
 
@@ -3040,7 +3040,7 @@ N_i,s_target_local(t2) = Sum over s in Set_live of Sum over s_next in Set_total 
 rew(s -> s_next, s_target) in {0, 1, 2}
 ```
 
-- **Why this term exists:** Standard Markov chains conserve total population (`1` cell in $\to$ `1` cell out), so they cannot directly represent cell division (`1` parent $\to$ `2` daughters) or cell death (`1` live cell $\to$ `0` live cells). Because `Set_total` combines single live states, death states, and daughter pairs `(s_d1, s_d2)` inside one outcome space, we need a clean rule mapping any outcome `s_next` to how many live `s_target` cells it produces.
+- **Why this term exists:** Standard Markov chains conserve total population (`1` cell in -> `1` cell out), so they cannot directly represent cell division (`1` parent -> `2` daughters) or cell death (`1` live cell -> `0` live cells). Because `Set_total` combines single live states, death states, and daughter pairs `(s_d1, s_d2)` inside one outcome space, we need a clean rule mapping any outcome `s_next` to how many live `s_target` cells it produces.
 - **Why this math form:**
   - *`rew = 0` for `Set_death`:* Removes dead cells cleanly from the live integer population so they are never simulated again in future Markov steps.
   - *`rew = 1` for single live transitions:* Covers both `no_change` (`s_next = s = s_target`) and state shifts (`damage_change`, `cycle_change`, `mat_change`, `mutation`).
@@ -4125,7 +4125,8 @@ phi_crowd_imm_i(t) = max( 0, 1 - ( phi_solid_i(t) / phi_max_i )^m_crowd_imm )
 | :--- | :---: | :--- | :--- |
 | `phi_solid_i(t)` | A, B | Fraction of box `i` occupied by non-fluid solid matter | Rising toward `phi_max_i` drives `phi_crowd_i -> 0` and raises solid pressure (Eq. 12.2) |
 | `phi_max_i` | B | Maximum physical solid packing fraction (typically `0.80-0.85`) | Higher ceiling lets more cells/ECM pack into a box before division shuts down |
-| `m_crowd(s)`, `m_crowd_imm` | B | Sharpness of contact inhibition for cell state `s` and local immune pools | Larger `m_crowd` keeps `phi_crowd_i` near `1` until the box is almost full (aggressive cancer); `m_crowd = 1` is linear logistic slowdown |
+| `m_crowd(s)` | B | Sharpness of contact inhibition for integer cell state `s` | Larger `m_crowd(s)` keeps `phi_crowd_i` near `1` until the box is almost full (aggressive cancer); `m_crowd(s) = 1` is linear logistic slowdown |
+| `m_crowd_imm` | B | Sharpness of contact inhibition for local immune proliferation | Larger `m_crowd_imm` lets T cells and CAR-T cells keep dividing in more tightly packed boxes (`phi_crowd_imm_i`); `m_crowd_imm = 1` is linear logistic slowdown |
 | `phi_crowd_i(s, t)` | B | Dimensionless division/cycle-entry throttle fed into Step 7c | `1` = free division; `0` = complete mechanical arrest in `G0`/before mitosis |
 
 ---
@@ -4217,7 +4218,8 @@ r_push_ij,s(t) = ( mu_adv_s * Area_ij / ( V_geom_i * d_ij ) ) * max( 0, P_solid_
 | `Area_ij / (V_geom_i * d_ij)` | A, B | Finite-volume geometric transport factor (`1 / length^2`) | Scales up by `4x` every time a box splits 1-to-8 (`d_ij` halves), keeping macroscopic travel speed invariant across octree levels |
 | `D_mot_s` | A | Intrinsic active crawling diffusivity of cell state `s` | Higher values make state `s` invade faster; `0` means non-crawling cells (move only when pushed) |
 | `m_mig` | A | Sensitivity of crawling cells to crowding in destination box `j` | Higher `m_mig` lets cells keep crawling into nearly full neighbors; stops at `phi_solid_j >= phi_max_j` |
-| `c_ecm_mig_s`, `c_ecm_adv` | A, B | Physical collagen/ECM resistance against crawling and bulk pushing | Higher values trap cells behind dense stroma until MMP degrades `phi_ecm_ij`; `0` ignores matrix hindrance |
+| `c_ecm_mig_s` | A | Physical collagen/ECM hindrance slowing active crawling of state `s` | Higher values trap crawling cells behind dense stroma until MMP degrades `phi_ecm_ij`; `0` removes matrix hindrance on crawling |
+| `c_ecm_adv` | B | Optional physical collagen/ECM resistance slowing bulk solid-pressure pushing | Higher values resist pressure-driven pushing through stiff fibrotic stroma until MMP degrades `phi_ecm_ij`; `0` removes matrix hindrance on pushing |
 | `chi_mig_s,q` | A | Chemotactic bias toward (`> 0`) or away from (`< 0`) substance `q` | Larger magnitude steers crawling strongly along chemical gradients; `0` gives undirected random motility |
 | `mu_adv_s` | B | Mechanical Darcy mobility under solid pressure differences | Higher values relieve overpacking faster by pushing cells out; `0` anchors cells in place |
 
@@ -4279,7 +4281,8 @@ F_mig_out_i,s(t) ~ Binomial( N_i,s_local(t + dt), p_mig_i,s(t) )
 | `R_mig_i,s(t)` | A | Summed out-migration rate of state `s` across all faces of box `i` | Higher total rate raises `p_mig_i,s` toward `1`; if `0`, zero-rate guard sets `F_mig_out = 0` |
 | `p_mig_i,s(t)` | A, B | Probability that one cell of state `s` leaves box `i` during `[t, t + dt]` | Always bounded in `[0, 1)`; approaches `R_mig_i,s * dt` for small `dt` |
 | `p_mig_ij,s(t)` | A, B | Conditional probability that a leaving cell picks specifically neighbor `j` | Always sums to `1` over `j in Nbr_i(t)`; weights steeper pressure drops and better chemotaxis higher |
-| `F_mig_out_i,s`, `F_mig_i_to_j,s` | B | Exact integer counts of state `s` cells leaving `i` and crossing face `(i, j)` | Strictly non-negative integers conserving total cell count across the entire 3D grid |
+| `F_mig_out_i,s` | B | Exact integer count of state `s` cells leaving box `i` during `[t, t + dt]` | Strictly bounded by `0 <= F_mig_out_i,s <= N_i,s_local` so box `i` never goes negative; `0` means no cells exit |
+| `F_mig_i_to_j,s` | B | Exact integer count of state `s` cells crossing shared face from box `i` into neighbor `j` | Always sums identically to `F_mig_out_i,s` over `j in Nbr_i(t)`, conserving total cell count across the entire 3D grid |
 
 ---
 
@@ -4412,11 +4415,15 @@ Q_raw_i_to_j   = kappa_fl_ij(t) * ( Area_ij / d_ij ) * max( 0, P_fluid_i(t) - P_
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `L_vasc_i`, `P_cap_eff` | A | Capillary hydraulic leakiness per volume and effective driving capillary pressure | Higher `L_vasc_i` speeds fluid exchange with blood; `P_cap_eff` sets the ceiling that tumor IFP climbs toward; `0` means avascular |
-| `L_lymph_i`, `P_lymph` | B | Lymphatic drainage capacity per volume and one-way valve pressure threshold | Positive in healthy margin (keeps `P_fluid` low); `0` inside tumor core traps fluid and elevates IFP |
-| `kappa_fl_0`, `c_perm` | C | Baseline tissue hydraulic permeability and sensitivity to solid packing | Higher `kappa_fl_0` lets fluid vent faster across boxes; higher `c_perm` chokes off flow inside densely packed cores |
+| `L_vasc_i` | A | Capillary hydraulic conductance (leakiness) per unit box volume | Higher values speed fluid exchange with blood; `0` means avascular (no capillary filtration or reabsorption) |
+| `P_cap_eff` | A | Effective capillary driving pressure (hydrostatic minus oncotic) | Sets the pressure ceiling that tumor IFP climbs toward; higher values drive stronger inflow into tissue |
+| `L_lymph_i` | B | Lymphatic drainage conductance per unit box volume | Positive in healthy margin (drains excess fluid and keeps `P_fluid` low); `0` inside tumor core traps fluid and elevates IFP |
+| `P_lymph` | B | One-way lymphatic valve pressure threshold | Drainage only activates when `P_fluid_i > P_lymph`; higher `P_lymph` delays lymphatic outflow |
+| `kappa_fl_0` | C | Baseline tissue hydraulic permeability at zero solid packing | Higher values let fluid vent faster across neighbor faces; `0` shuts off inter-box Darcy flow |
+| `c_perm` | C | Sensitivity of hydraulic permeability to solid packing fraction `phi_solid_i` | Higher values choke off fluid flow more sharply inside densely packed cores; `0` keeps permeability fixed at `kappa_fl_0` |
 | `kappa_fl_ij(t)` | C | Symmetric harmonic-mean hydraulic permeability across shared face `(i, j)` | Dominated by whichever side of the face is denser/less permeable; guarantees flux symmetry |
-| `Area_ij / d_ij` | C | Finite-volume face geometry factor (window area divided by center distance) | Scales Darcy volume flow cleanly across mixed coarse/fine octree neighbors |
+| `Area_ij` | C | Shared face area between neighboring boxes `i` and `j` | Larger contact area increases Darcy fluid volume flow proportionally across the face |
+| `d_ij` | C | Center-to-center distance between neighboring boxes `i` and `j` | Smaller `d_ij` steepens the pressure gradient `(P_fluid_i - P_fluid_j) / d_ij`, speeding up fluid flow |
 
 ---
 
@@ -4519,7 +4526,8 @@ dt_sub << ( d_min^2 ) / max( K_fluid * kappa_fl_max, K_solid * mu_adv_max )
 | `d_min` | Side length of the smallest active octree box (`>= V_min_box^(1/3)`) | Halving `d_min` shrinks the maximum stable explicit step `dt_sub` by `4x` |
 | `K_fluid * kappa_fl_max` | Effective fluid pressure-diffusion coefficient (`length^2 / time`) | Stiffer fluid (`K_fluid`) or more permeable tissue (`kappa_fl_max`) speeds fluid equilibration and requires smaller `dt_sub` |
 | `K_solid * mu_adv_max` | Effective solid pressure-diffusion coefficient (`length^2 / time`) | Stiffer solid tissue (`K_solid`) or faster cell advection (`mu_adv_max`) speeds solid pushing and requires smaller `dt_sub` |
-| `dt_sub`, `n_sub` | Mechanical/fluid sub-step size and number of sub-steps per outer `dt` | Larger `n_sub` (smaller `dt_sub`) prevents checkerboard pressure oscillations on finely split octree grids |
+| `dt_sub` | Mechanical/fluid sub-step size (`dt / n_sub`) | Smaller `dt_sub` prevents checkerboard pressure oscillations on finely split octree grids; violating the CFL bound causes instability |
+| `n_sub` | Number of mechanical/fluid sub-steps per outer step `dt` | Larger `n_sub` shrinks `dt_sub` to maintain stability across refined octree levels at higher compute cost |
 
 ---
 
@@ -4612,8 +4620,11 @@ Het_i(t)     = max over j in Nbr_i(t) of Dissim_ij(t)
 | `d_dens_ij(t)` | B, D | Difference in physical phase packing (cells, ECM, dead debris, fluid) | High at necrotic core borders, fibrotic walls, and cavity edges; `0` when packing matches |
 | `d_conc_ij(t)` | C, D | Steepest weighted Hill-response jump across all active substances | High across hypoxic boundaries and drug/injection penetration fronts; `0` when concentrations are flat |
 | `omega_ref_q` | C | Importance weight (`[0, 1]`) for refining on substance `q`'s front | `1` gives full refinement priority to `q`; `0` prevents `q` from triggering grid splits |
-| `w_comp`, `w_dens`, `w_conc` | D | Trade-off weights (`sum = 1`) balancing clone, packing, and chemical fronts | Raising one weight biases octree refinement toward that feature |
-| `Dissim_ij(t)`, `Het_i(t)` | D | Pairwise face dissimilarity and worst-face heterogeneity around box `i` | Drives 1-to-8 split when `Het_i > Het_split` and permits 8-to-1 merge when all sibling `Dissim_mm' < Dissim_merge` |
+| `w_comp` | D | Weight on cell-state composition distance `d_comp_ij` inside `Dissim_ij` (`w_comp + w_dens + w_conc = 1`) | Raising `w_comp` prioritizes octree refinement along clone and tumor-rim borders; `0` ignores composition fronts |
+| `w_dens` | D | Weight on physical volume-fraction distance `d_dens_ij` inside `Dissim_ij` (`w_comp + w_dens + w_conc = 1`) | Raising `w_dens` prioritizes octree refinement along necrotic cores, fibrotic ECM walls, and cavities; `0` ignores packing fronts |
+| `w_conc` | D | Weight on microenvironment substance distance `d_conc_ij` inside `Dissim_ij` (`w_comp + w_dens + w_conc = 1`) | Raising `w_conc` prioritizes octree refinement along hypoxic boundaries and drug/injection cliffs; `0` ignores chemical fronts |
+| `Dissim_ij(t)` | D | Pairwise composite dissimilarity across shared face `(i, j)` | Higher values mark sharper fronts between `i` and `j`; permits 8-to-1 merge when all adjacent sibling pairs satisfy `Dissim_mm' < Dissim_merge` (`0` = identical neighbors) |
+| `Het_i(t)` | D | Local worst-face heterogeneity score around box `i` (`max` of `Dissim_ij` over `Nbr_i`) | Drives 1-to-8 octree split when `Het_i > Het_split`; `0` keeps uniform background boxes coarse |
 
 ---
 
@@ -4670,7 +4681,8 @@ w_split_m(u) = u_m / ( 8 * u_i )     if u_i > 0
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
 | `grad_u_i` | A | Estimated 3D slope of density or concentration field `u` across box `i` | Steeper slope tilts more mass toward the high-side children; `(0, 0, 0)` gives uniform `1/8` split |
-| `u_min`, `u_max` | A | Local neighborhood lower and upper bounds across box `i` and `Nbr_i` | Defines the safe monotone window preventing fake new peaks or valleys on split |
+| `u_min` | A | Local neighborhood lower bound across box `i` and `Nbr_i` | Sets the lower edge of the monotone window, preventing fake new valleys on split |
+| `u_max` | A | Local neighborhood upper bound across box `i` and `Nbr_i` | Sets the upper edge of the monotone window, preventing fake new peaks on split |
 | `u_floor` | A | Hard physical minimum density (`0` normally; `VolFluid_min_i / V_geom_i` for fluid) | Guarantees every child box starts strictly above its physical non-negativity / fluid floor |
 | `psi_lim_i` | A | Monotone slope limiter scaling `grad_u_i` inside `[0, 1]` | `1` keeps full linear ramp; `0` flattens to uniform `1/8` split at local peaks/valleys |
 | `w_split_m(u)` | B | Exact fraction of parent box `i`'s total quantity assigned to child `m` | Always `>= 0` and sums identically to `1` over `m = 1..8` |
@@ -4752,7 +4764,8 @@ Else:                                                                   Amt_q(t,
 | `V_min_box` | A | Minimum permitted octree box volume (resolution floor) | Smaller `V_min_box` gives sharper spatial detail at the cost of more boxes and a 4x smaller CFL step per level |
 | `Het_split` | A | Heterogeneity threshold triggering a 1-to-8 split (`0 < Het_split < 1`) | Lower `Het_split` refines more aggressively across gentler gradients; higher values keep the grid coarser |
 | `AV_q(m) = AV_q(i) / 8` | C | Child apparent PK distribution volume under piecewise-constant `K_part_q` | Sums identically to `AV_q(i)`, keeping `AV_q(c)` and total drug mass unchanged |
-| `w_inj_q,m`, `w_CAR_m` | C | Child shares of active intratumoral drug or CAR-T depot weights | Summing to parent weight keeps total injected dose/rate conserved when a depot box splits |
+| `w_inj_q,m` | C | Child share of an active intratumoral drug depot weight | Summing `w_inj_q,m` over `m = 1..8` back to `w_inj_q,i` keeps total injected drug dose/rate conserved when a depot box splits |
+| `w_CAR_m` | C | Child share of an active intratumoral CAR-T depot weight | Summing `w_CAR_m` over `m = 1..8` back to `w_CAR_i` keeps total injected CAR-T dose/rate conserved when a depot box splits |
 | `TrueDeath_m,s(t, mode)` | B | Child share of the current step's lagged death count | Preserves next step's `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) seamlessly across a split |
 
 ---
@@ -4798,7 +4811,7 @@ Complete 8-sibling leaf group + V_geom_P <= V_max_box + same Set_Nc/Set_Np + sam
 - **Why this math form:**
   - *Complete 8-sibling octree group:* Guarantees every merged box `P` remains a clean fixed cuboid with trivial face areas `Area_ij` and center distances `d_ij`. (And running merges *after* splits fixes any temporary over-refinement without blocking newly needed splits.)
   - *Perfusion (`Set_Nc / Set_Np`) and injection (`Set_loc_q`) boundary locks:* Boxes in `Set_Nc \ Set_loc_q` obey the algebraic blood shortcut `C_q = C_q(t, c)`, while boxes in `Set_Np` or `Set_loc_q` obey differential equations. Never merging across those boundaries keeps the PK compartment partition mathematically clean.
-  - *Hysteresis (`Dissim_merge < Het_split`, e.g., `0.5 * Het_split`):* Creates a deadband between splitting and merging. If `Dissim_merge` equaled `Het_split`, tiny random Multinomial cell fluctuations around the threshold would make boxes chatter (split $\to$ merge $\to$ split) endlessly.
+  - *Hysteresis (`Dissim_merge < Het_split`, e.g., `0.5 * Het_split`):* Creates a deadband between splitting and merging. If `Dissim_merge` equaled `Het_split`, tiny random Multinomial cell fluctuations around the threshold would make boxes chatter (split -> merge -> split) endlessly.
 - **Edge case:** Under Surgery Option A2 (Step 20a), deleting excised boxes breaks incomplete sibling groups touching the stitched seam, so those incomplete groups automatically fail Gate 1 and stay locked against merges.
 
 ##### Part B - Exact Volume-Conserving `cellSize_P,s` and `ECMspecVol_P`
@@ -4834,7 +4847,8 @@ C_q(t, P)  = Amt_q(t, P) / AV_q(P) = [ Sum_{m=1..8} ( C_q(t, m) * AV_q(m) ) ] / 
 | `Dissim_merge` | A | Maximum sibling dissimilarity allowing an 8-to-1 merge (`< Het_split`) | Smaller gap to `Het_split` risks split-merge chatter; wider hysteresis (`~0.5 * Het_split`) stabilizes the mesh |
 | `cellSize_P,s(t)` | B | Count-weighted merged average cell volume of state `s` in parent `P` | Guarantees `VolCell_P = Sum_m VolCell_m` identically on merge |
 | `ECMspecVol_P` | B | Mass-weighted merged hydrated ECM specific volume in parent `P` | Guarantees `VolECM_P = Sum_m VolECM_m` identically on merge |
-| `AV_q(P)`, `C_q(t, P)` | C | Summed apparent PK volume and `AV_q`-weighted merged concentration | Guarantees total drug mass `Amt_q(t, P) = Sum_m Amt_q(t, m)` is strictly conserved |
+| `AV_q(P)` | C | Summed apparent PK distribution volume of merged parent box `P` (`Sum_m AV_q(m)`) | Sets parent box `P`'s total storage capacity and effective `K_part_q(P) = AV_q(P) / V_geom_P`; siblings with larger `AV_q(m)` carry more weight in `C_q(t, P)` |
+| `C_q(t, P)` | C | `AV_q`-weighted merged concentration in parent box `P` (`Amt_q(t, P) / AV_q(P)`) | Guarantees total drug mass `Amt_q(t, P) = Sum_m Amt_q(t, m)` is strictly conserved on merge; stays equal to `C_q(t, c)` if all 8 siblings lie in `Set_Nc \ Set_loc_q` |
 
 ---
 
@@ -4922,12 +4936,17 @@ MTT_u   = ( m_tr_u + 1 ) / k_tr_u
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `E_inhib_u(t)`, `E_kill_u(t)` | A, B | Stem-cell division arrest (`[0, 1]`) vs. direct stem-cell killing rate (`1 / time`) | Higher values deepen the delayed count nadir; `0` lets tissue return smoothly to `W_u0` |
+| `E_inhib_u(t)` | A, B | Fractional stem-cell division arrest (`[0, 1]`) | Rising toward `1` stalls stem-cell proliferation and deepens the delayed nadir; `0` leaves division uninhibited |
+| `E_kill_u(t)` | A, B | Direct cytotoxic stem-cell killing rate (`1 / time`) | Higher values actively deplete `Stem_u` independently of rebound; `0` means purely cytostatic toxicity |
 | `E_crs_u` | A | Sensitivity of bone-marrow stem cells to systemic CAR-T CRS storm (`h_CRS_eff`) | Positive values capture prolonged post-CAR-T cytopenias (ICAHT); `0` for gut/oral mucosa |
-| `k_tr_u`, `m_tr_u`, `MTT_u` | B, C | Maturation transit speed, number of pipeline stages, and mean delay `(m_tr_u + 1) / k_tr_u` | Smaller `k_tr_u` or larger `m_tr_u` pushes the toxicity nadir further out in time |
-| `k_circ_u` | C | Natural clearance / shedding rate of mature functional cells `W_u` | Smaller `k_circ_u` models long-lived mature pools (RBCs/platelets) that drop more gradually |
-| `gamma_u`, `eps_u` | B | Homeostatic rebound strength (`> 0`) and tiny zero-division floor | Higher `gamma_u` speeds recovery and increases post-nadir overshoot; `0` turns off rebound |
-| `W_u0`, `W_u_crit` | B, C | Healthy baseline count and clinical minimum safety floor | Defines the hard safety constraint `W_u(t) >= W_u_crit` for treatment optimization |
+| `k_tr_u` | B, C | Maturation transit rate constant (`1 / time`) | Larger `k_tr_u` speeds pipeline transit and pulls the nadir earlier; smaller `k_tr_u` delays the nadir |
+| `m_tr_u` | C | Number of intermediate maturation transit stages (integer `>= 1`) | More stages tighten and delay the maturation lag `MTT_u` before mature blood counts drop |
+| `MTT_u` | C | Mean transit time `(m_tr_u + 1) / k_tr_u` through the maturation pipeline | Longer `MTT_u` pushes the clinical toxicity nadir further out after a dose |
+| `k_circ_u` | C | Natural clearance / shedding rate of mature functional cells `W_u` (`1 / time`) | Smaller `k_circ_u` models long-lived mature pools (RBCs/platelets) that drop more gradually |
+| `gamma_u` | B | Homeostatic rebound feedback exponent (`> 0`) | Higher `gamma_u` accelerates recovery and increases post-nadir overshoot; `0` turns off rebound |
+| `eps_u` | B | Tiny positive safety floor on `W_u(t)` inside `max(W_u(t), eps_u)` | Prevents `W_u0 / 0` numerical blow-up if extreme test doses drive `W_u -> 0` |
+| `W_u0` | B, C | Healthy baseline count of mature functional cells | Sets the equilibrium target and drives homeostatic rebound when `W_u(t) < W_u0` |
+| `W_u_crit` | C | Clinical minimum safety floor for mature functional cells | Defines the hard safety constraint `W_u(t) >= W_u_crit` for treatment optimization |
 
 ---
 
@@ -5024,12 +5043,21 @@ dDmg_org / dt = (Total injury rate from Parts A–D) - k_rep_org * Dmg_org(t)
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `Dmg_org(t)`, `Dmg_org_max` | E | Current functional damage index of organ `org` and clinical failure ceiling (usually `1`) | Approaching `Dmg_org_max` blocks further dosing; liver/kidney ratios also slow PK clearance (Eq. 15.3) |
-| `kap_org_q`, `kap_org_int_q,r` | A | Peak chemo/metabolite injury rate and 2-way organ-toxicity synergy | Higher values accelerate chemical organ damage; `0` means substance `q` spares organ `org` |
-| `kap_irAE_org`, `c_ctla_org`, `c_pd1_org`, `c_dual_org` | B | Autoimmune irAE injury rate and single/dual checkpoint weights | Large `c_dual_org` penalizes simultaneous systemic anti-CTLA-4 + anti-PD-1 dosing |
-| `eta_dex_irAE` | B | Corticosteroid (`dex`) suppression of autoimmune organ inflammation | Closer to `1` means steroids rapidly halt irAE progression (while also suppressing T cells in Step 18) |
-| `kap_off_org`, `alpha_CAR_org`, `K_off_org` | C | CAR-T off-tumor injury rate, healthy organ antigen expression, and saturation pool | If `alpha_CAR_org = 0`, organ is completely spared from off-tumor CAR-T attack |
-| `kap_crs_org`, `c_car_bbb_org`, `K_bbb_org` | D | CRS organ stress rate and CNS blood-brain barrier CAR-T amplification | Positive `c_car_bbb_org` (for `neuro`) creates severe ICANS when CRS and high `E_CAR_c` coincide |
+| `Dmg_org(t)` | E | Current functional damage index of slow/non-dividing organ `org` | Approaching `Dmg_org_max` blocks further dosing and slows PK clearance for liver/kidney (Eq. 15.3); `0` = healthy |
+| `Dmg_org_max` | E | Clinical failure ceiling for organ `org` (usually scaled to `1`) | Lower ceiling tightens the `Dmg_org(t) <= Dmg_org_max` safety cap and triggers PK clearance slowdown sooner |
+| `kap_org_q` | A | Peak direct chemical/metabolite injury rate on organ `org` from substance `q` | Higher values accelerate chemical organ damage; `0` means substance `q` spares organ `org` |
+| `kap_org_int_q,r` | A | 2-way organ-toxicity synergy (`> 0`) or antagonism (`< 0`) between `q` and `r` | Positive values compound organ injury under drug combinations; `0` leaves single-drug injuries purely additive |
+| `kap_irAE_org` | B | Overall autoimmune irAE injury scale factor for organ `org` | Higher values make organ `org` more vulnerable to checkpoint autoimmunity; `0` spares organ `org` from irAEs |
+| `c_ctla_org` | B | Single-agent anti-CTLA-4 autoimmune injury weight on organ `org` | Higher values worsen organ inflammation under anti-CTLA-4; `0` means anti-CTLA-4 alone does not cause irAE here |
+| `c_pd1_org` | B | Single-agent anti-PD-1/PD-L1 autoimmune injury weight on organ `org` | Higher values worsen organ inflammation under anti-PD-1; `0` means anti-PD-1 alone does not cause irAE here |
+| `c_dual_org` | B | Dual anti-CTLA-4 + anti-PD-1 autoimmune synergy weight on organ `org` | Large values heavily penalize simultaneous systemic anti-CTLA-4 + anti-PD-1 dosing; `0` removes dual synergy |
+| `eta_dex_irAE` | B | Corticosteroid (`dex`) suppression efficiency against autoimmune inflammation | Closer to `1` means steroids rapidly halt irAE progression (while suppressing T cells in Step 18); `0` = steroid-refractory |
+| `kap_off_org` | C | Peak CAR-T on-target, off-tumor injury rate on organ `org` | Higher values accelerate off-tumor damage from circulating `E_CAR_c`; `0` disables off-tumor injury |
+| `alpha_CAR_org` | C | Healthy-organ expression level of the CAR target antigen (`[0, 1]`) | Higher values worsen off-tumor attack (and off-tumor CRS in Step 16); `0` completely spares organ `org` |
+| `K_off_org` | C | Half-maximal circulating CAR-T pool (`E_CAR_c`) saturating off-tumor injury | Smaller values mean modest circulating CAR-T counts already cause near-peak off-tumor injury |
+| `kap_crs_org` | D | Peak CRS cytokine-storm injury rate on organ `org` | Higher values make organ `org` more vulnerable to severe `h_CRS_eff`; `0` shields organ `org` from CRS stress |
+| `c_car_bbb_org` | D | Blood-brain barrier disruption amplification factor for circulating CAR-T cells | Positive values (for `org = neuro`) create severe ICANS when CRS and high `E_CAR_c` coincide; `0` for non-CNS organs |
+| `K_bbb_org` | D | Half-maximal circulating CAR-T pool (`E_CAR_c`) saturating BBB CNS amplification | Smaller values mean fewer circulating CAR-T cells are needed to trigger full ICANS amplification during CRS |
 | `k_rep_org` | E | Natural organ healing / regeneration rate (`1 / time`) | `0` gives purely irreversible cumulative injury (heart); larger values allow faster inter-cycle recovery (liver) |
 
 ---
@@ -5065,8 +5093,10 @@ k_elim_q(t) = max( k_elim_q_min,
 | Symbol | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :--- | :--- |
 | `k_elim_q0` | Healthy baseline central elimination rate of dynamic substance `q` | Directly sets drug blood half-life (`ln(2) / k_elim_q0`) when liver and kidneys are healthy |
-| `psi_liver_q`, `psi_kidney_q` | Fractions of drug `q`'s elimination handled by liver vs. kidneys (`sum <= 1`) | Larger values make drug `q`'s blood levels more vulnerable to liver/kidney injury; both `0` for antibodies |
-| `Dmg_liver / Dmg_liver_max`, `Dmg_kidney / Dmg_kidney_max` | Fractional loss of liver and kidney clearance capacity | Rising toward `1` linearly reduces `k_elim_q(t)`, creating the overdose toxicity spiral |
+| `psi_liver_q` | Fraction of drug `q`'s elimination handled by the liver (`psi_liver_q + psi_kidney_q <= 1`) | Larger values make drug `q`'s blood levels more vulnerable to liver injury; `0` for purely renal drugs or antibodies |
+| `psi_kidney_q` | Fraction of drug `q`'s elimination handled by the kidneys (`psi_liver_q + psi_kidney_q <= 1`) | Larger values make drug `q`'s blood levels more vulnerable to kidney injury; `0` for purely hepatic drugs or antibodies |
+| `Dmg_liver / Dmg_liver_max` | Fractional loss of liver clearance capacity | Rising toward `1` linearly reduces hepatic clearance inside `k_elim_q(t)`, creating an overdose toxicity spiral |
+| `Dmg_kidney / Dmg_kidney_max` | Fractional loss of kidney clearance capacity | Rising toward `1` linearly reduces renal clearance inside `k_elim_q(t)`, creating an overdose toxicity spiral |
 | `k_elim_q_min` | Strict positive floor on elimination rate (`> 0`) | Prevents zero or negative clearance during extreme optimization trials |
 
 ---
@@ -5123,7 +5153,8 @@ E_CAR_iA(t) * ( N_CAR_pos_i(t) / (K_eng * V_geom_i + N_CAR_pos_i(t)) )
 | `N_CAR_pos_i(t)` | A | Target-antigen-weighted cancer cell burden in box `i` (Step 19) | Higher tumor burden saturates engagement toward `1`; `0` (clearance or antigen escape) shuts off tumor CRS |
 | `K_eng` | A | Target cancer cell density (`cells / volume`) for 50% CAR-T engagement | Lower `K_eng` means CAR-T cells stay fully engaged even at sparse tumor densities |
 | `Mac_i(t)` | B | Local active macrophage count inside box `i` (Step 11.6) | More macrophages amplify IL-6 storm output up to `(1 + b_mac_crs)`-fold; `0` leaves baseline `1` |
-| `b_mac_crs`, `K_mac_crs` | B | Max macrophage CRS amplification factor and half-max macrophage density | Higher `b_mac_crs` makes myeloid-rich tumors far more prone to severe CRS; `0` turns off macrophage amplification |
+| `b_mac_crs` | B | Max macrophage CRS amplification factor | Higher `b_mac_crs` makes myeloid-rich tumors far more prone to severe CRS; `0` turns off macrophage amplification (leaving baseline `1`) |
+| `K_mac_crs` | B | Half-max macrophage density (`cells / volume`) for CRS amplification | Lower `K_mac_crs` triggers strong IL-6 amplification even with sparse macrophages; higher values require denser macrophage infiltration to saturate |
 
 ---
 
@@ -5179,10 +5210,12 @@ sigma_CRS * Eng_CAR_tot(t)
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `sigma_CRS` | A | Blood CRS cytokine release rate per engaged tumor CAR-T unit | Higher values make on-tumor CAR-T killing trigger steeper CRS spikes |
-| `sigma_CRS_off`, `alpha_CAR_org` | A | Off-tumor CRS release rate and healthy-organ target expression | Non-zero values mean circulating `E_CAR_c` sparks systemic CRS even outside the tumor |
+| `sigma_CRS` | A | Blood CRS cytokine release rate per engaged tumor CAR-T unit | Higher values make on-tumor CAR-T killing trigger steeper CRS spikes; `0` disables tumor-driven CRS |
+| `sigma_CRS_off` | A | Off-tumor CRS cytokine release rate per circulating CAR-T cell | Higher values amplify systemic CRS triggered outside the tumor; `0` disables off-tumor CRS release |
+| `alpha_CAR_org` | A | Healthy-organ CAR target antigen expression level | Non-zero values let circulating `E_CAR_c` spark off-tumor CRS; `0` prevents off-tumor engagement on organ `org` |
 | `sigma_CRS_IL2` | A | Cytokine-storm release rate when high-dose systemic IL-2 activates `E_c` | Captures high-dose IL-2 toxicity; `0` if IL-2 is unused or non-storm-inducing |
-| `eta_dex_crs`, `h_dex(t, c)` | B | Max steroid suppression of CRS production and blood steroid Hill signal | Higher values cut raw `C_CRS` generation directly (while also throttling T/CAR-T growth in Steps 18–19) |
+| `eta_dex_crs` | B | Maximum steroid suppression efficiency on CRS cytokine production | Closer to `1` lets steroids strongly shut down raw `C_CRS` production; `0` makes CRS production insensitive to steroids |
+| `h_dex(t, c)` | B | Saturating Hill signal of systemic blood corticosteroid (`dex`) | Higher values directly cut raw `C_CRS` generation (while also throttling T/CAR-T growth in Steps 18–19); `0` when no steroids are given |
 | `k_clear_CRS` | C | Natural plasma clearance rate of CRS inflammatory cytokines (`1 / time`) | Larger values clear a storm faster once triggers stop; smaller values prolong systemic exposure |
 
 ---
@@ -5211,9 +5244,11 @@ Safety constraint:  C_CRS_eff(t, c) <= C_CRS_max     for all t in [0, T]
 
 | Symbol | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :--- | :--- |
-| `eta_toci`, `h_toci(t, c)` | Max IL-6R blockade efficiency (`[0, 1]`) and blood tocilizumab Hill signal | Higher values slash `C_CRS_eff` immediately without weakening CAR-T tumor kill; `< 1` leaves residual non-IL-6 storm |
+| `eta_toci` | Max IL-6R blockade efficiency (`[0, 1]`) | Higher values slash `C_CRS_eff` more strongly without weakening CAR-T kill; `< 1` leaves residual non-IL-6 storm; `0` disables blockade |
+| `h_toci(t, c)` | Blood tocilizumab Hill signal (`[0, 1]`) | Higher values activate IL-6R blockade toward `eta_toci` immediately; `0` leaves `C_CRS_eff = C_CRS` unshielded |
 | `C_CRS_eff(t, c)` | Effective tissue-damaging CRS cytokine level felt by host organs | Drives `h_CRS_eff` and is bounded by `C_CRS_max`; stays lower than raw `C_CRS` while tocilizumab is onboard |
-| `EC50_crs`, `hill_crs` | Half-maximal CRS severity concentration and Hill steepness exponent | Lower `EC50_crs` means marrow/CNS toxicity activates at milder storms; higher `hill_crs` makes toxicity onset abrupt |
+| `EC50_crs` | Half-maximal CRS severity concentration | Lower values mean marrow and CNS toxicity activate at milder storms; higher values delay organ injury |
+| `hill_crs` | Hill steepness exponent for CRS severity | Higher values turn a gradual toxicity ramp into an abrupt threshold around `EC50_crs` |
 | `h_CRS_eff(t)` | Bounded `[0, 1]` systemic CRS severity signal | Directly drives Step 15a marrow suppression (`E_crs_u`) and Step 15b organ/ICANS damage (`kap_crs_org`) |
 | `C_CRS_max` | Clinical safety ceiling on effective CRS intensity | Tighter cap forces split CAR-T dosing, intratumoral delivery, or earlier tocilizumab/steroid rescue |
 
@@ -5247,7 +5282,7 @@ Case 2 - Local tumor-activated prodrug conversion (q in Set_sub_endo, C_homeo_q 
 MetabIn_q(t) = Sum over r in Set_sub_dyn of [ frac_met(r -> q) * k_elim_r(t) * Amt_r(t, c) ]
 ```
 
-- **Why this term exists:** Many clinical oncology drugs either do not work until the liver activates them (prodrugs like irinotecan $\to$ SN-38 or capecitabine $\to$ 5-FU) or produce long-lived toxic byproducts that injure healthy organs even after the parent drug clears (like cardiotoxic doxorubicinol or bladder-toxic acrolein). Conversely, inactive waste excreted in urine/bile never touches any hazard or organ equation, so modeling it is unnecessary - `k_elim_r(t)` already removes it.
+- **Why this term exists:** Many clinical oncology drugs either do not work until the liver activates them (prodrugs like irinotecan -> SN-38 or capecitabine -> 5-FU) or produce long-lived toxic byproducts that injure healthy organs even after the parent drug clears (like cardiotoxic doxorubicinol or bladder-toxic acrolein). Conversely, inactive waste excreted in urine/bile never touches any hazard or organ equation, so modeling it is unnecessary - `k_elim_r(t)` already removes it.
 - **Why this math form:**
   - *Tapping directly into `k_elim_r(t) * Amt_r(t, c)`:* Because `k_elim_r(t) * Amt_r(t, c)` is the exact rate at which parent drug `r` disappears from central blood `c` (Step 9), multiplying by `frac_met(r -> q) in [0, 1]` diverts that exact fraction into active metabolite `q` while keeping the Category 1 PK ODE system strictly linear over `[t, t + dt]`.
   - *Mass/molar conservation (`Sum over q of frac_met(r -> q) <= 1`):* Guarantees you never create more metabolite molecules than parent molecules eliminated; the remaining fraction `1 - Sum_q frac_met(r -> q)` is inert excretion and dropped. (In mass units rather than molar units, scaling by `MW_q / MW_r` keeps exact stoichiometry.)
@@ -5420,8 +5455,10 @@ Ag_vac_sys(t)
 | `Ag_vac_sys(t)` | A | External systemic cancer vaccine antigen signal | Primes `E_c(t)` even without tumor cell death; `0` when no vaccine is given |
 | `alpha_imm(clone(s))` | A | Antigenicity / immune visibility of cancer clone `clone(s)` | Higher values make clone `s` strongly immunogenic; `0` hides clone `s` from priming and T-cell kill |
 | `w_imm(mode)` | A | Immunogenicity weight of death pathway `mode` | High for necrosis/ablation/radiation/immune lysis; low for quiet apoptosis |
-| `b_apc`, `K_apc` | B | Max macrophage cross-presentation fold-boost and half-max macrophage density | Higher `b_apc` makes macrophage presence critical for priming; `0` decouples macrophages from `Ag_tot` |
-| `b_adj`, `h_adj(t, i)` | B | Intratumoral adjuvant boost and local adjuvant Hill signal | Amplifies local tumor-death priming right inside an injected depot; `0` without adjuvant |
+| `b_apc` | B | Maximum macrophage cross-presentation fold-boost | Higher `b_apc` makes macrophage presence critical for priming; `0` decouples macrophages from `Ag_tot` |
+| `K_apc` | B | Half-maximal macrophage density (`cells / volume`) for antigen presentation | Lower `K_apc` lets fewer macrophages saturate the boost; higher `K_apc` requires denser macrophage infiltration for full priming |
+| `b_adj` | B | Maximum fold-boost in local antigen presentation from an adjuvant | Higher `b_adj` strongly amplifies local tumor-death priming inside an injected depot; `0` disables the adjuvant boost |
+| `h_adj(t, i)` | B | Local saturating Hill signal (`[0, 1]`) of the vaccine adjuvant in box `i` | Rising toward `1` activates the full `b_adj` boost inside the depot; `0` outside the depot or without adjuvant |
 
 ---
 
@@ -5467,8 +5504,8 @@ f_niche(t)   = max( 0, 1 - L_total_c(t) / L_niche_max )
 
 ```text
 rho_prime_eff(t) = rho_prime_0 * ( 1 + g_CTLA4 * h_CTLA4(t, c) + g_IL2_c * h_IL2(t, c) )
-                 * ( 1 - eta_dex_T * h_dex(t, c) )
-+ rho_prime_eff(t) * E_c(t) * ( Ag_tot(t) / (K_ag + Ag_tot(t)) ) * f_niche(t)
+                   * ( 1 - eta_dex_T * h_dex(t, c) )
+                   + rho_prime_eff(t) * E_c(t) * ( Ag_tot(t) / (K_ag + Ag_tot(t)) ) * f_niche(t)
 ```
 
 - **Why this term exists:** Anti-CTLA-4 removes the early lymph-node priming brake (`g_CTLA4`), systemic IL-2 fuels T-cell proliferation (`g_IL2_c`), and rescue corticosteroids (`dex`, used for irAEs or CRS) suppress T-cell expansion (`eta_dex_T`).
@@ -5493,12 +5530,17 @@ rho_prime_eff(t) = rho_prime_0 * ( 1 + g_CTLA4 * h_CTLA4(t, c) + g_IL2_c * h_IL2
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `s_E`, `W_marrow / W_marrow0` | A | Baseline naive T-cell production and normalized marrow health (Step 15a) | Sets steady-state `E_c0 = s_E / d_E0`; drops during chemo-induced myelosuppression |
-| `L_niche_max`, `f_niche(t)` | A, B | Shared systemic lymphoid carrying capacity (`E_c + E_CAR_c + E_CAR_mem`) | Lowering `E_c` via lymphodepletion pushes `f_niche -> 1`, boosting CAR-T/T-cell expansion |
-| `rho_prime_0`, `K_ag` | B | Baseline antigen-driven T-cell expansion rate and half-max antigen signal | Higher `rho_prime_0` or lower `K_ag` produces a faster, stronger systemic T-cell surge after tumor death |
-| `g_CTLA4`, `g_IL2_c` | B | Systemic anti-CTLA-4 and IL-2 priming expansion boosts | Directly amplify `rho_prime_eff` (while also driving systemic irAEs/CRS in Steps 15b, 16) |
-| `eta_dex_T` | B | Corticosteroid (`dex`) suppression of T-cell proliferation (`[0, 1]`) | Captures the clinical trade-off of giving steroids for irAEs/CRS (calms toxicity, slows T-cell growth) |
-| `d_E0`, `d_E_chemo` | C | Natural T-cell turnover rate and chemo-induced lymphodepletion rate | Higher `d_E_chemo` depletes `E_c` during chemo cycles (can open `f_niche` before CAR-T, or hurt concurrent ICI) |
+| `s_E` | A | Baseline naive/reactive T-cell production rate from marrow and lymphoid organs | Higher values raise steady-state `E_c0 = s_E / d_E0`; if `0`, no baseline replenishment occurs |
+| `W_marrow / W_marrow0` | A | Normalized bone-marrow health ratio from Friberg myelosuppression (Step 15a) | Near `1` sustains normal production; drops toward `0` during chemo-induced myelosuppression, slowing `E_c` recovery |
+| `L_niche_max` | A | Shared systemic lymphoid carrying capacity (`E_c + E_CAR_c + E_CAR_mem`) | Higher ceiling permits larger total circulating T- and CAR-T-cell peaks before homeostatic growth saturates |
+| `f_niche(t)` | A, B | Shared homeostatic niche factor (`max(0, 1 - L_total_c / L_niche_max)`) | Drops to `0` when circulating space is full; rises toward `1` after lymphodepletion, strongly boosting CAR-T/T-cell expansion |
+| `rho_prime_0` | B | Baseline antigen-driven systemic T-cell expansion rate | Higher values produce a faster, stronger systemic T-cell surge after tumor death; if `0`, antigen priming shuts off |
+| `K_ag` | B | Half-maximal antigen presentation rate needed for 50% priming speed | Lower `K_ag` triggers strong priming even from small death bursts; higher `K_ag` requires heavy lysis or vaccines |
+| `g_CTLA4` | B | Systemic anti-CTLA-4 priming expansion boost | Directly amplifies `rho_prime_eff` (while also driving systemic irAEs in Step 15b); `0` removes CTLA-4 priming boost |
+| `g_IL2_c` | B | Systemic IL-2 priming expansion boost | Directly amplifies `rho_prime_eff` (while also driving systemic CRS in Step 16); `0` removes IL-2 priming boost |
+| `eta_dex_T` | B | Corticosteroid (`dex`) suppression of T-cell proliferation (`[0, 1]`) | Captures the clinical trade-off of giving steroids for irAEs/CRS (calms toxicity, slows T-cell growth); `0` ignores steroids |
+| `d_E0` | C | Natural systemic T-cell turnover / death rate | Higher values lower baseline `E_c0 = s_E / d_E0` and shorten post-priming T-cell persistence |
+| `d_E_chemo` | C | Chemotherapy-induced lymphodepletion kill rate on T cells | Higher values deplete `E_c` during chemo cycles (can open `f_niche` before CAR-T, or hurt concurrent ICI); `0` for non-lymphotoxic drugs |
 
 ---
 
@@ -5557,10 +5599,13 @@ T_nbr_flux_iA(t) = Sum over j in Nbr_i(t) of ( J_TA_j_to_i(t) - J_TA_i_to_j(t) )
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `k_inf_i`, `k_eff_i` | A | Vascular T-cell extravasation rate per volume and local exit rate back to blood | High `k_inf_i` in `Set_Nc`, near `0` in `Set_Np`; `k_eff_i = 0` locks infiltrated T cells in tissue |
+| `k_inf_i` | A | Vascular T-cell extravasation rate per unit box volume | High in well-perfused `Set_Nc`, near `0` in `Set_Np`; `0` blocks direct blood entry into box `i` |
+| `k_eff_i` | A | Local active T-cell exit rate back into the bloodstream | Higher values drain T cells out of tissue faster; `0` locks infiltrated T cells inside tissue |
 | `c_ecm_T` | A, B | Physical collagen/ECM barrier strength blocking T-cell entry and crawling | High values create an "immune-excluded" tumor rim; `0` lets T cells pass freely through ECM |
-| `eta_T`, `chi_T` | A, B | Lysis/DAMP vascular recruitment boost and inter-box chemotactic steering | Pulls T cells selectively toward dying/necrotic tumor zones; `0` gives undirected baseline entry/diffusion |
-| `D_T`, `D_TX` | B | Tissue crawling diffusivities of active (`E_iA`) and exhausted (`E_iX`) T cells | Higher `D_T` lets rim-infiltrating T cells penetrate deeper into poorly perfused `Set_Np` cores |
+| `eta_T` | A | Lysis/DAMP fold-boost to vascular T-cell recruitment | Higher values pull more blood T cells into dying/necrotic boxes; `0` leaves baseline extravasation flat |
+| `chi_T` | B | Inter-box chemotactic steering sensitivity of active T cells toward `h_lysis` | Higher values steer crawling T cells strongly up lysis gradients; `0` gives undirected diffusion |
+| `D_T` | B | Tissue crawling diffusivity of active endogenous T cells (`E_iA`) | Higher values let rim-infiltrating active T cells penetrate deeper into poorly perfused `Set_Np` cores; `0` disables active crawling |
+| `D_TX` | B | Tissue crawling diffusivity of exhausted endogenous T cells (`E_iX`) | Typically `<= D_T` (sluggish movement); `0` keeps exhausted T cells stationary inside their box |
 
 ---
 
@@ -5638,13 +5683,20 @@ dE_iX / dt = mu_exh_i * E_iA - mu_rec_i * E_iX - (d_EX_loc0 + d_E_chemo) * E_iX 
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `p_evade(clone)`, `phi_evade_i` | A | Clone checkpoint strength (`[0, 1]`) and cancer-weighted box average | Higher values accelerate T-cell exhaustion and shield cancer from killing (Eq. 18.5); `0` removes checkpoint evasion |
+| `p_evade(clone)` | A | Immune-evasion / checkpoint expression strength of cancer clone (`[0, 1]`) | Higher values raise `phi_evade_i`, accelerating exhaustion and shielding that clone from killing (Eq. 18.5); `0` removes checkpoint evasion for that clone |
+| `phi_evade_i` | A | Cancer-weighted average checkpoint evasion inside box `i` (`[0, 1]`) | Higher values drive stronger tumor-induced T-cell exhaustion via `mu_tumor_exh`; `0` in cancer-free or non-evading boxes |
 | `eps_T` | A | Tiny scale-invariant cell-density floor (`cells / volume`) | Prevents `0 / 0` when `N_cancer_i = 0` while keeping `phi_evade_i` invariant under octree splits/merges |
-| `mu_exh_0`, `mu_tumor_exh` | A | Baseline tissue exhaustion rate and max checkpoint-driven exhaustion rate | Higher values drain `E_iA` into `E_iX` faster, shutting down local tumor killing |
-| `eta_PD1`, `eta_CTLA4_loc` | A | Local checkpoint blockade efficiencies (`[0, 1]`) relieving tumor exhaustion | Closer to `1` means anti-PD-1 / local anti-CTLA-4 strongly prevent checkpoint burnout |
-| `c_hyp_exh`, `c_acid_exh` | A | Exhaustion multipliers from hypoxia (`1 - h_O2`) and excess acidity (`h_add_acid`) | Larger values make hypoxic/acidic `Set_Np` cores hostile immune sanctuaries even during anti-PD-1 therapy |
-| `mu_rec_0`, `g_rec_PD1`, `g_rec_IL2` | B | Natural exhaustion recovery rate and anti-PD-1 / IL-2 reinvigoration boosts | Higher values rapidly convert dormant `E_iX` back into active killers `E_iA` |
-| `rho_T_loc`, `phi_crowd_imm_i` | B | Local IL-2-driven T-cell division rate and mechanical crowding throttle (Step 12) | Enables strong local T-cell burst under intratumoral IL-2 without overstuffing box `i` |
+| `mu_exh_0` | A | Baseline spontaneous tissue exhaustion rate of active T cells (`1 / time`) | Higher values drain `E_iA` into `E_iX` even without tumor checkpoints; `0` means exhaustion is purely tumor-driven |
+| `mu_tumor_exh` | A | Maximum tumor-checkpoint-driven T-cell exhaustion rate (`1 / time`) | Higher values accelerate burnout of `E_iA` in checkpoint-rich boxes; `0` decouples exhaustion from `phi_evade_i` |
+| `eta_PD1` | A | Local anti-PD-1 checkpoint blockade efficiency on T cells (`[0, 1]`) | Closer to `1` means local `h_PD1` strongly blocks tumor-driven exhaustion (and strips the killing shield in Eq. 18.5); `0` disables anti-PD-1 blockade |
+| `eta_CTLA4_loc` | A | Local anti-CTLA-4 suppression-relief efficiency inside box `i` (`[0, 1]`) | Closer to `1` means local `h_CTLA4` strongly relieves intratumoral checkpoint/Treg exhaustion; `0` limits anti-CTLA-4 to systemic priming |
+| `c_hyp_exh` | A | Exhaustion amplification factor from local hypoxia (`1 - h_O2`) | Larger values make hypoxic `Set_Np` cores hostile immune sanctuaries even during anti-PD-1 therapy; `0` ignores oxygen loss |
+| `c_acid_exh` | A | Exhaustion amplification factor from excess metabolic acidity (`h_add_acid`) | Larger values accelerate T-cell burnout in acidic cores above normal blood pH; `0` ignores acidosis |
+| `mu_rec_0` | B | Baseline natural exhaustion recovery rate (`E_iX -> E_iA`, `1 / time`) | Higher values convert dormant `E_iX` back into active killers faster; `0` makes T-cell exhaustion strictly irreversible |
+| `g_rec_PD1` | B | Local anti-PD-1 fold-boost to T-cell exhaustion recovery | Higher values make anti-PD-1 rapidly reinvigorate dormant `E_iX` cells; `0` means anti-PD-1 only blocks new exhaustion |
+| `g_rec_IL2` | B | Local IL-2 fold-boost to T-cell exhaustion recovery | Higher values let local IL-2 wake exhausted `E_iX` back into `E_iA`; `0` decouples recovery from IL-2 |
+| `rho_T_loc` | B | Maximum local IL-2-driven proliferation rate of active T cells (`1 / time`) | Higher values drive a stronger local T-cell burst under intratumoral/systemic IL-2; `0` disables local T-cell division |
+| `phi_crowd_imm_i` | B | Mechanical crowding throttle for local immune proliferation (Step 12, `[0, 1]`) | Drops toward `0` as box `i` approaches `phi_max_i`, stopping dividing T cells from overstuffing the box |
 
 ---
 
@@ -5679,10 +5731,12 @@ haz_death_Tcell_i(s, t) = A_imm * alpha_imm(clone(s))
 | Symbol | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :--- | :--- |
 | `r_imm_i(t)` | Local active T-cell to cancer-cell ratio (`E_iA / (N_cancer_i + eps_T * V_geom_i)`) | Rises as `E_iA` grows OR as therapy debulks `N_cancer_i`; strictly invariant under octree splits/merges |
-| `r50_imm`, `p_imm` | Effector-to-target ratio for 50% max killing speed, and Hill steepness | Smaller `r50_imm` means fewer T cells per cancer cell are needed for strong killing; higher `p_imm` creates a sharper threshold |
+| `r50_imm` | Effector-to-target ratio needed for 50% of maximum T-cell killing speed | Smaller `r50_imm` means fewer T cells per cancer cell are needed for strong killing; larger `r50_imm` requires denser T-cell infiltration |
+| `p_imm` | Hill steepness exponent of the ratio-dependent T-cell killing curve | Higher `p_imm` turns killing into a sharper on/off threshold around `r50_imm`; `1` gives a smooth Michaelis-Menten curve |
 | `A_imm` | Maximum per-cell immune killing hazard rate (`1 / time`) | Directly scales peak killing speed when T cells outnumber targets; `0` turns off endogenous T-cell killing |
 | `alpha_imm(clone(s))` | Clone antigenicity / visibility to endogenous T cells | Higher values increase selective killing of clone `s`; `0` for `Set_healthy` (self-tolerance) and antigen-loss escape clones |
-| `b_evade`, `p_evade(clone(s))` | Maximum shield strength (`[0, 1]`) and clone checkpoint expression | Shields cancer cells from killing even when `E_iA` is active - until local anti-PD-1 (`eta_PD1 * h_PD1`) removes the shield |
+| `b_evade` | Maximum killing-shield strength (`[0, 1]`) conferred by tumor checkpoints | Closer to `1` allows strongly evasive clones to block nearly all active T-cell lysis unless anti-PD-1 is present; `0` disables checkpoint shielding of killing |
+| `p_evade(clone(s))` | Checkpoint / immune-evasion expression level (`[0, 1]`) of cancer clone `clone(s)` | Higher values shield clone `s` from active `E_iA` killing until local anti-PD-1 (`eta_PD1 * h_PD1`) removes the shield; `0` leaves clone `s` unshielded |
 
 ---
 
@@ -5747,9 +5801,13 @@ R_CAR_inj(t,i) = w_CAR_i * R_CAR_loc(t)       (with Sum over i of w_CAR_i = 1)
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
 | `alpha_CAR(s)` | A | CAR target antigen level (`[0, 1]`) on clone `s` or healthy `lineage` | `1` = full target recognition; `0` = complete CAR-T escape (or healthy tissue sparing) |
-| `N_CAR_pos_i(t)`, `Ag_CAR_tot(t)` | A | Local voxel and whole-tumor antigen-weighted cancer burden | Drives local CAR-T growth, antigen exhaustion, memory reactivation, and CRS engagement |
-| `R_CAR_sys`, `Dose_CAR_sys` | B | Continuous IV infusion rate and bolus dose into blood pool `E_CAR_c` | Immediately raises circulating `E_CAR_c` (subject to solid-tumor entry barrier and off-tumor organ risk) |
-| `R_CAR_loc`, `Dose_CAR_loc`, `w_CAR_i` | B | Intratumoral CAR-T rate/bolus and normalized depot weights (`sum = 1`) | Bypasses `f_bar_i` vascular exclusion and lowers initial blood `E_CAR_c` (less systemic off-tumor toxicity) |
+| `N_CAR_pos_i(t)` | A | Local voxel antigen-weighted cancer cell burden | Drives local CAR-T proliferation, antigen exhaustion, and CRS engagement; `0` shuts off local CAR-T activation |
+| `Ag_CAR_tot(t)` | A | Global whole-tumor antigen-weighted cancer burden | Drives systemic central-memory CAR-T reactivation (`E_CAR_mem -> E_CAR_c`); `0` keeps memory dormant |
+| `R_CAR_sys` | B | Continuous IV CAR-T infusion rate into blood pool `E_CAR_c` | Steadily raises circulating `E_CAR_c` (subject to `f_bar_i` entry barrier and off-tumor risk); `0` for intratumoral-only delivery |
+| `Dose_CAR_sys` | B | Instantaneous IV CAR-T bolus dose into blood pool `E_CAR_c` at `t0` | Immediately spikes circulating `E_CAR_c` (higher acute off-tumor/CRS risk); `0` if unused |
+| `R_CAR_loc` | B | Total continuous intratumoral CAR-T injection rate across depot boxes | Steadily feeds active `E_CAR_iA` directly inside the tumor, bypassing `f_bar_i` and lowering initial blood `E_CAR_c`; `0` for IV-only delivery |
+| `Dose_CAR_loc` | B | Total instantaneous intratumoral CAR-T bolus dose at `t0` | Immediately spikes active `E_CAR_iA` in depot boxes (with carrier liquid entering `Q_inj_i`), bypassing vascular barriers; `0` if unused |
+| `w_CAR_i` | B | Normalized spatial depot weight for box `i` (`>= 0`, `Sum_i w_CAR_i = 1`) | Concentrating weight on fewer boxes creates a denser local CAR-T peak; `0` places box `i` outside the needle depot |
 
 ---
 
@@ -5815,11 +5873,16 @@ dE_CAR_mem / dt = k_to_mem * E_CAR_c(t)
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `r_homeo_CAR`, `r_homeo_mem` | A | Homeostatic blood expansion rates of effector and memory CAR-T | Higher values produce stronger post-lymphodepletion blood peaks (and higher off-tumor/CRS risk) |
-| `eta_dex_CAR` | A | Corticosteroid (`dex`) suppression of CAR-T expansion (`[0, 1]`) | Captures the trade-off of steroid CRS/ICANS rescue slowing down CAR-T proliferation |
-| `k_to_mem`, `r_react`, `K_react` | B | Memory formation rate, relapse reactivation rate, and half-max tumor burden | Larger `k_to_mem` and smaller `d_mem_0` build durable long-term relapse protection; `k_to_mem = 0` omits memory |
-| `d_CAR_c0`, `d_mem_0` | C | Natural turnover rates of circulating effector vs. memory CAR-T (`d_mem_0 << d_CAR_c0`) | Controls how long circulating effectors and memory surveillance persist without antigen |
-| `d_CAR_chemo`, `d_mem_chemo` | C | Chemotherapy-induced killing of effector and memory CAR-T cells | Forces lymphodepleting chemo to finish and wash out *before* CAR-T infusion |
+| `r_homeo_CAR` | A | Homeostatic blood expansion rate of circulating effector CAR-T cells | Higher values produce stronger post-lymphodepletion effector blood peaks (and higher off-tumor/CRS risk); `0` disables effector homeostatic growth |
+| `r_homeo_mem` | A | Homeostatic blood expansion rate of circulating central memory CAR-T cells | Higher values expand the circulating memory pool when `f_niche > 0`; `0` keeps memory fueled solely by `k_to_mem` |
+| `eta_dex_CAR` | A | Corticosteroid (`dex`) suppression of CAR-T expansion (`[0, 1]`) | Captures the trade-off of steroid CRS/ICANS rescue slowing down CAR-T proliferation; `0` means steroids do not suppress CAR-T growth |
+| `k_to_mem` | B | Differentiation rate from circulating effector CAR-T to central memory CAR-T | Larger values bank more long-lived memory surveillance; `0` omits central memory formation completely |
+| `r_react` | B | Maximum relapse reactivation rate converting memory CAR-T back into effectors | Higher values trigger a faster effector surge if target-positive tumor cells regrow; `0` prevents memory cells from reactivating |
+| `K_react` | B | Half-maximal global CAR-target tumor burden (`Ag_CAR_tot`) for memory reactivation | Smaller `K_react` wakes memory CAR-T cells up earlier against small relapses; larger values require a bigger tumor burden to reactivate |
+| `d_CAR_c0` | C | Natural turnover/death rate of circulating effector CAR-T cells | Higher values shorten effector persistence in blood once expansion subsides |
+| `d_mem_0` | C | Natural turnover/death rate of central memory CAR-T cells (`d_mem_0 << d_CAR_c0`) | Smaller values allow durable long-term relapse surveillance without active tumor antigen |
+| `d_CAR_chemo` | C | Chemotherapy-induced killing rate of circulating effector CAR-T cells | Forces lymphodepleting chemo to finish and wash out *before* CAR-T infusion; `0` if chemo spares effector CAR-T |
+| `d_mem_chemo` | C | Chemotherapy-induced killing rate of circulating memory CAR-T cells | Higher values deplete banked memory surveillance during post-CAR-T chemo cycles; `0` if chemo spares memory CAR-T |
 
 ---
 
@@ -5884,11 +5947,16 @@ J_CAR_A_i_to_j(t) = ( Area_ij / d_ij ) * exp( -c_ecm_CAR * phi_ecm_ij(t) ) * ( E
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `c_ecm_CAR`, `c_pres_CAR` | A, B | Exclusion sensitivities to dense collagen (`phi_ecm_i`) and excess fluid pressure (`P_fluid_i - P_0`) | Larger values sharply block IV CAR-T entry into solid tumors; `0` removes physical entry barriers |
-| `k_inf_CAR_i`, `k_eff_CAR_i`, `eta_CAR_inf` | A | Vascular extravasation rate per volume, tissue exit rate, and lysis recruitment boost | High `k_inf_CAR_i` in `Set_Nc`, near `0` in `Set_Np`; `k_eff_CAR_i > 0` lets injected CAR-T spill into blood `E_CAR_c` |
-| `D_CAR`, `D_CARX`, `chi_CAR` | B | Active/exhausted CAR-T tissue crawling diffusivities and lysis chemotaxis | Higher `D_CAR` and `chi_CAR` help CAR-T cells infiltrate deep into hypoxic `Set_Np` tumor cores |
-| `mu_CAR_adv` | B | Solid-pressure pushing mobility across shared faces | Helps densely packed intratumoral CAR-T depots spread outward into lower-pressure neighbors |
-| `rf_CAR` | B | Passive fluid-drag carry factor (`[0, 1]`) riding on Step 13's `Q_fl_i_to_j` | Non-zero values let injection carrier fluid sweep CAR-T cells outward from the needle track; `0` disables fluid carry |
+| `c_ecm_CAR` | A, B | Physical collagen/ECM barrier sensitivity blocking CAR-T entry and inter-box movement | Higher values trap CAR-T cells outside dense fibrotic stroma; `0` removes ECM hindrance |
+| `c_pres_CAR` | A | Interstitial fluid-pressure exclusion sensitivity (`P_fluid_i - P_0`) blocking vascular entry | Higher values sharply suppress IV CAR-T extravasation into high-pressure tumor cores; `0` removes pressure exclusion |
+| `k_inf_CAR_i` | A | Local vascular CAR-T extravasation rate constant per unit grid volume | High in well-perfused `Set_Nc`, near `0` in hypoxic `Set_Np`; `0` blocks direct blood entry into box `i` |
+| `k_eff_CAR_i` | A | Local exit rate of active CAR-T cells returning from tissue back into blood `E_CAR_c` | Higher values shorten tissue retention and let intratumorally injected CAR-T spill into blood; `0` traps CAR-T locally |
+| `eta_CAR_inf` | A | Fold-increase in CAR-T vascular recruitment driven by local lysis/DAMP alarms (`h_lysis`) | Higher values pull more blood CAR-T cells into actively dying tumor regions; `0` leaves entry unboosted by lysis |
+| `D_CAR` | B | Active CAR-T cell tissue crawling diffusivity across shared box faces | Higher values help active CAR-T cells spread outward from depots and penetrate deeper into `Set_Np` cores; `0` disables active crawling |
+| `D_CARX` | B | Exhausted CAR-T cell tissue diffusivity across shared box faces (`D_CARX <= D_CAR`) | Controls sluggish undirected drift of exhausted `E_CAR_iX` cells; `0` leaves exhausted cells moving only via pressure or fluid drag |
+| `chi_CAR` | B | Chemotactic sensitivity steering active CAR-T crawling up local `h_lysis` gradients | Higher values guide active CAR-T cells selectively toward necrotic/dying tumor zones; `0` gives undirected crawling |
+| `mu_CAR_adv` | B | Solid-pressure pushing mobility across shared faces (`P_solid_i - P_solid_j`) | Helps densely packed intratumoral CAR-T depots spread outward into lower-pressure neighbors; `0` disables pressure pushing |
+| `rf_CAR` | B | Passive fluid-drag carry factor (`[0, 1]`) riding on Step 13's directed Darcy flow `Q_fl_i_to_j` | Non-zero values let injection carrier fluid sweep CAR-T cells outward from the needle track; `0` disables fluid carry |
 
 ---
 
@@ -5968,12 +6036,19 @@ dE_CAR_iX / dt = mu_exh_CAR_i * E_CAR_iA - mu_rec_CAR_i * E_CAR_iX - (d_CARX_loc
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `rho_CAR_loc`, `K_prolif_CAR` | A | Peak local CAR-T division rate and half-max target cancer density | Higher `rho_CAR_loc` creates stronger in-tumor living-drug amplification (and larger CRS spikes in Step 16) |
+| `rho_CAR_loc` | A | Peak local antigen-driven CAR-T division rate | Higher values create stronger in-tumor living-drug amplification (and larger CRS spikes in Step 16); `0` disables local CAR-T division |
+| `K_prolif_CAR` | A | Half-maximal target cancer density for local CAR-T proliferation | Lower values keep CAR-T dividing rapidly even at low tumor density; higher values stall division sooner as tumor clears |
 | `g_IL2_CAR` | A | Local IL-2 fold-boost to intratumoral CAR-T division | Amplifies local CAR-T burst when co-delivered with IL-2; `0` decouples CAR-T growth from IL-2 |
-| `mu_tonic_CAR`, `mu_ag_exh`, `K_exh_CAR` | B | Spontaneous tonic burnout and chronic antigen-overstimulation exhaustion | High `mu_tonic_CAR` or `mu_ag_exh` drains `E_CAR_iA` into `E_CAR_iX` even under full anti-PD-1 blockade |
-| `mu_pdl1_CAR`, `eta_PD1_CAR` | B | Tumor PD-L1 exhaustion rate on CAR-T and local anti-PD-1 blockade efficiency | Determines how strongly adding anti-PD-1 rescues solid-tumor CAR-T function |
-| `c_hyp_CAR`, `c_acid_CAR` | B | Hypoxia and excess-acidosis (`h_add_acid`) exhaustion multipliers | High values protect hypoxic/acidic `Set_Np` tumor cores against CAR-T attack |
-| `mu_rec_CAR0`, `g_rec_PD1_CAR`, `g_rec_IL2_CAR` | B | Baseline and immunotherapy-boosted CAR-T reinvigoration (`E_CAR_iX -> E_CAR_iA`) | Higher values wake dormant exhausted CAR-T cells back up when anti-PD-1 or IL-2 arrives |
+| `mu_tonic_CAR` | B | Spontaneous tonic CAR-T burnout rate (antigen-independent) | Higher values drain `E_CAR_iA` into `E_CAR_iX` even without tumor targets or PD-L1; `0` means no tonic exhaustion |
+| `mu_ag_exh` | B | Peak chronic antigen-overstimulation exhaustion rate | Higher values accelerate CAR-T burnout in target-dense masses even under full anti-PD-1 blockade; `0` turns off antigen exhaustion |
+| `K_exh_CAR` | B | Half-maximal target cancer density triggering antigen exhaustion | Lower values trigger chronic burnout at sparse tumor densities; higher values delay antigen exhaustion until burden is dense |
+| `mu_pdl1_CAR` | B | Maximum tumor PD-L1 checkpoint exhaustion rate on CAR-T cells | Higher values speed up CAR-T burnout inside PD-L1-rich tumors; `0` makes CAR-T insensitive to PD-L1 exhaustion |
+| `eta_PD1_CAR` | B | Local anti-PD-1 blockade efficiency relieving CAR-T exhaustion | Closer to `1` means local anti-PD-1 strongly blocks PD-L1 burnout; `0` means anti-PD-1 does not protect CAR-T |
+| `c_hyp_CAR` | B | Hypoxia exhaustion multiplier driven by `(1 - h_O2)` | Higher values worsen CAR-T burnout inside oxygen-starved `Set_Np` cores; `0` decouples exhaustion from hypoxia |
+| `c_acid_CAR` | B | Excess-acidosis exhaustion multiplier driven by `h_add_acid` | Higher values worsen CAR-T burnout inside acidic tumor cores; `0` decouples exhaustion from tissue acidity |
+| `mu_rec_CAR0` | B | Baseline natural CAR-T reinvigoration rate (`E_CAR_iX -> E_CAR_iA`) | Higher values restore exhausted CAR-T cells faster; `0` makes CAR-T exhaustion strictly irreversible |
+| `g_rec_PD1_CAR` | B | Local anti-PD-1 fold-boost to CAR-T exhaustion recovery | Higher values wake dormant `E_CAR_iX` back into active killers when anti-PD-1 arrives; `0` removes PD-1 reinvigoration |
+| `g_rec_IL2_CAR` | B | Local IL-2 fold-boost to CAR-T exhaustion recovery | Higher values accelerate recovery of exhausted CAR-T cells under IL-2; `0` removes IL-2 reinvigoration |
 
 ---
 
@@ -6009,10 +6084,13 @@ haz_death_CAR_i(s, t) = A_CAR * alpha_CAR(s)
 | Symbol | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :--- | :--- |
 | `N_CAR_target_all_i(t)` | Total cancer cells plus CAR-target-expressing healthy cells in box `i` | Prevents `r_CAR_i` denominator blow-up in cancer-free healthy margin boxes |
-| `r_CAR_i(t)`, `r50_car`, `p_car` | Local CAR-T-to-target ratio, half-max kill ratio, and Hill steepness | Higher `r_CAR_i` (more `E_CAR_iA` or debulked targets) drives `h_CAR -> 1`; smaller `r50_car` means deadlier serial killing |
+| `r_CAR_i(t)` | Local active CAR-T-to-target cell ratio (`E_CAR_iA / (N_CAR_target_all_i + eps_T * V_geom_i)`) | Higher `r_CAR_i` (more `E_CAR_iA` or debulked targets) drives `h_CAR -> 1`; at `0`, `h_CAR = 0` |
+| `r50_car` | Effector-to-target ratio needed for 50% of peak CAR-T killing speed | Higher `r50_car` requires more CAR-T cells per target; smaller `r50_car` means deadlier serial killing |
+| `p_car` | Hill steepness exponent of ratio-dependent CAR-T killing | Higher `p_car` creates a sharper on/off killing threshold around `r50_car` |
 | `A_CAR` | Peak CAR-T killing hazard rate (`1 / time`) at saturating ratio | Directly scales maximum per-cell CAR-T lethality; `0` disables CAR-T killing |
 | `alpha_CAR(s)` | Target marker expression (`[0, 1]`) on cancer clone or healthy lineage | `0` grants total immunity (antigen escape or normal-tissue sparing); `> 0` on healthy margin models local bystander injury |
-| `b_pdl1_CAR`, `p_evade_eff(s)` | Checkpoint shielding of CAR-T lysis (`0` for `Set_healthy`) | High tumor PD-L1 dampens CAR-T killing until local anti-PD-1 (`eta_PD1_CAR * h_PD1`) disinhibits it |
+| `b_pdl1_CAR` | Maximum strength (`[0, 1]`) with which tumor checkpoints shield against CAR-T lysis | Higher values strengthen PD-L1 protection; `0` makes CAR-T killing insensitive to checkpoint shielding |
+| `p_evade_eff(s)` | Effective checkpoint evasion level (`p_evade(clone(s))` for cancer; `0` for `Set_healthy`) | Higher tumor PD-L1 dampens CAR-T killing until local anti-PD-1 (`eta_PD1_CAR * h_PD1`) disinhibits it |
 
 ---
 
@@ -6090,10 +6168,12 @@ If f_int_i = 1: reclassify Set_Nc -> Set_Np (L_vasc_i -> 0) and subtract AV_q(i)
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `Set_int`, `f_int_i` | A, B, C | Targeted 3D resection boxes and fraction removed (`1` = core, `< 1` = margin) | Higher `f_int_i` leaves fewer microscopic R1 residual cells; `0` leaves box `i` untouched |
+| `Set_int` | A, B, C | Targeted 3D set of boxes undergoing surgical resection | Larger `Set_int` excises a wider region of tumor and margin; if empty, no resection occurs |
+| `f_int_i` | A, B, C | Fraction of tissue physically removed from box `i` (`1` = full core excision, `< 1` = margin) | Higher `f_int_i` leaves fewer microscopic R1 residual cells; `0` leaves box `i` untouched |
 | `V_phys_remaining_i` | B | Remaining physical tissue volume `(1 - f_int_i) * V_phys_i(t_int-)` after cutting | Determines how much seroma fluid is needed to refill the box back to `V_geom_i` |
 | `VolFluid_i(t_int+)` | B | Post-resection fluid volume protected by `VolFluid_min_i` and `V_geom_i` | Prevents vacuum suction spikes (`P_fluid < P_0`) and hydration-floor violations at `t_int+` |
-| `f_int_i * Amt_q`, `AV_q(i)` | C | Drug mass and apparent distribution volume physically removed from blood pool `c` | Keeps systemic blood concentration `C_q(t, c)` exact when neoadjuvant-treated tissue is excised |
+| `f_int_i * Amt_q(t_int-, i)` | C | Excised drug mass subtracted from central pool `c` (for `i in Set_Nc \ Set_loc_q`) | Keeps systemic blood concentration `C_q(t, c)` exact when neoadjuvant-treated tissue is removed |
+| `AV_q(i)` | C | Apparent distribution volume subtracted from `AV_q(c)` when `i in Set_Nc \ Set_loc_q` is fully excised (`f_int_i = 1`) | Prevents the empty seroma cavity from remaining lumped inside the well-perfused blood pool |
 
 ---
 
@@ -6163,7 +6243,8 @@ Recompute VolCell_i and V_phys_i
 | :--- | :---: | :--- | :--- |
 | `TrueDeath_ablate_i,s` | A, C | Integer count of live cells killed in place inside box `i` at `t_int` | Converts live volume directly into `VolDead_i` + spilled water and feeds next step's `Prod_lysis` and `Ag_tot` |
 | `ablation_necrosis` | B, C | Dedicated death-mode tag for thermal/cryo ablation | Carries high `sigma_lysis` and high `w_imm` (cryoablation in-situ vaccine priming) with low `gamma_debris` |
-| `L_vasc_i`, `k_inf_i` | B | Local vascular hydraulic conductance and T-cell extravasation rate | Dropped toward `0` in lethal core (`f_int_i ~ 1`) to capture thermal/cryo microvascular collapse |
+| `L_vasc_i` | B | Local vascular hydraulic conductance per unit volume | Dropped toward `0` in lethal core (`f_int_i ~ 1`) to halt capillary fluid exchange after thermal/cryo microvascular collapse |
+| `k_inf_i` | B | Local vascular T-cell extravasation rate per unit volume | Dropped toward `0` in lethal core (`f_int_i ~ 1`) to block direct blood T-cell entry after microvascular collapse |
 | `ECMamt_i` | B | Denatured collagen scaffold left standing inside the ablated core | Keeps solid packing and MRI-visible mass realistic while macrophages slowly clear `VolDead_i` |
 
 ---
@@ -6272,11 +6353,15 @@ p_jump_i,s(jump_max) = 1 - Sum over jump_r = 0 to (jump_max - 1) of p_jump_i,s(j
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `alpha_rad(s)`, `beta_rad(s)` | A | Single-track (`1/Gy`) and two-track (`1/Gy^2`) prompt lethal LQ parameters | Govern immediate death at `t_rad` only; higher `beta_rad / alpha_rad` makes high single-fraction doses much deadlier |
-| `p_lethal_i,s`, `N_i,s_surv` | A, B | Prompt lethal kill probability and integer survivor count receiving `dmg_DNA` jumps | Larger `p_lethal_i,s` shifts killing from delayed Markov pathways to immediate `rad_death` |
-| `lam_dna1(s)`, `lam_dna2(s)` | B | Linear and quadratic sub-lethal DNA-break intensity parameters | Higher values push more surviving cells into higher `dmg_DNA` states (causing arrest, senescence, or delayed death) |
-| `mu_dna_i,s`, `jump_max` | B | Expected upward DNA-damage jumps and remaining headroom `max_DNA - dmg_DNA(s)` | Higher `mu_dna_i,s` shifts the truncated-Poisson distribution toward `jump_max`; `jump_max = 0` caps cells at `max_DNA` |
-| `J_rad_i,s,jump_r` | B, C | Exact integer count of surviving state `s` cells jumping up by `jump_r` levels | Conserves `N_i,s_surv` identically; feeds simultaneous count-weighted `cellSize` conservation |
+| `alpha_rad(s)` | A | Linear (single-track) prompt lethal LQ radiation sensitivity (`1 / Gy`) | Raises immediate cell kill at `t_rad` linearly with `d_eff_i,s` (dominant at small fraction doses); `0` removes single-track prompt kill |
+| `beta_rad(s)` | A | Quadratic (two-track) prompt lethal LQ radiation sensitivity (`1 / Gy^2`) | Raises immediate cell kill as `d_eff_i,s^2`, making large single fractions much deadlier; `0` leaves purely linear prompt kill |
+| `p_lethal_i,s` | A | Prompt irreparable lethal kill probability at fraction time `t_rad` | Larger values shift killing from delayed Markov pathways into immediate `rad_death`; `0` means no prompt kill |
+| `N_i,s_surv` | A, B | Integer count of state `s` cells surviving the prompt lethal hit | Sets the exact survivor count entering the sub-lethal `dmg_DNA` jump draw; if `0`, no cells remain to jump |
+| `lam_dna1(s)` | B | Linear (single-track) sub-lethal DNA-break rate parameter (`1 / Gy`) | Pushes more survivors into higher `dmg_DNA` states (driving arrest, senescence, or delayed death); `0` removes linear sub-lethal breaks |
+| `lam_dna2(s)` | B | Quadratic (two-track) sub-lethal DNA-break rate parameter (`1 / Gy^2`) | Amplifies sub-lethal `dmg_DNA` jumps steeply at high fraction doses; `0` reduces `mu_dna_i,s` to a purely linear rate |
+| `mu_dna_i,s` | B | Expected upward `dmg_DNA` jump intensity (`lam_dna1 * d_eff + lam_dna2 * d_eff^2`) | Higher values shift truncated-Poisson mass toward `jump_max`; if `0`, all survivors stay at `jump_r = 0` |
+| `jump_max` | B | Remaining upward DNA-damage headroom (`max_DNA - dmg_DNA(s)`) | Caps jumps so no cell exceeds `max_DNA`; if `0`, cells are already at `max_DNA` and stay there |
+| `J_rad_i,s,jump_r` | B, C | Exact integer count of surviving state `s` cells jumping up by `jump_r` levels | Conserves `N_i,s_surv` identically across `jump_r = 0..jump_max` and feeds simultaneous count-weighted `cellSize` conservation |
 
 ---
 
@@ -6338,10 +6423,15 @@ Stem_u(t_rad+) = Stem_u(t_rad-) * exp( -( alpha_rad_u * d_rad_u + beta_rad_u * d
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `alpha_rad_Pool`, `beta_rad_Pool` | A | LQ interphase radiation kill parameters for local `Mac`, T-cell, and CAR-T pools | High for radiosensitive T/CAR-T cells (penalizes radiating *during* peak infiltration); lower for macrophages |
-| `d_rad_org`, `kap_rad_org` | B | Equivalent radiation dose to slow organ `org` (Gy) and injury scaling factor | Directly pushes `Dmg_org` toward `Dmg_org_max` and feeds liver/kidney PK clearance slowdown (Step 15c) |
-| `alpha_rad_org`, `beta_rad_org` | B | Slow-organ LQ injury sensitivities (`alpha / beta` typically small, ~2–3 Gy) | Large `beta_rad_org` heavily penalizes large single fractions, driving daily fractionation sparing |
-| `d_rad_u`, `alpha_rad_u`, `beta_rad_u` | C | Equivalent beam dose to Friberg tissue `u` and stem-cell LQ kill sensitivities | Drops `Stem_u` immediately at `t_rad+`, producing a delayed `W_u` nadir (`MTT_u` later) that stacks with chemo |
+| `alpha_rad_Pool` | A | Linear (single-track) interphase radiation kill sensitivity for local `Mac`, T-cell, and CAR-T pools (`1 / Gy`) | High for radiosensitive T/CAR-T cells (penalizes radiating *during* peak infiltration); lower for macrophages; `0` removes linear kill |
+| `beta_rad_Pool` | A | Quadratic (two-track) radiation kill sensitivity for local immune pools (`1 / Gy^2`) | Amplifies immune-pool kill nonlinearly at high single-fraction doses (e.g., SBRT); `0` leaves purely linear kill |
+| `d_rad_org` | B | Equivalent radiation beam dose deposited in slow healthy organ `org` (Gy) | Directly pushes `Dmg_org` toward `Dmg_org_max` (and slows liver/kidney PK clearance in Step 15c); `0` means organ is outside the beam |
+| `kap_rad_org` | B | Scaling factor converting slow-organ LQ radiation hit into normalized `Dmg_org` units | Higher values make a given beam dose consume a larger share of `Dmg_org_max`; `0` means organ damage ignores radiation |
+| `alpha_rad_org` | B | Linear (single-track) radiation injury sensitivity of slow organ `org` (`1 / Gy`) | Drives proportional injury across all fraction sizes; typically small relative to `beta_rad_org` in late-responding organs |
+| `beta_rad_org` | B | Quadratic (two-track) radiation injury sensitivity of slow organ `org` (`1 / Gy^2`) | Large `beta_rad_org` (low `alpha / beta ~ 2–3 Gy`) heavily penalizes large single fractions, driving daily fractionation sparing |
+| `d_rad_u` | C | Equivalent radiation beam dose intersecting fast-renewing Friberg tissue `u` (Gy) | Drops `Stem_u` immediately at `t_rad+`, producing a delayed `W_u` nadir (`MTT_u` later) that stacks with chemo; `0` leaves tissue untouched |
+| `alpha_rad_u` | C | Linear (single-track) radiation kill sensitivity of Friberg stem cells `Stem_u` (`1 / Gy`) | Deepens stem-cell depletion across standard daily fractions; `0` removes linear stem kill |
+| `beta_rad_u` | C | Quadratic (two-track) radiation kill sensitivity of Friberg stem cells `Stem_u` (`1 / Gy^2`) | Steeply increases stem-cell kill under large single-fraction doses; `0` leaves purely linear stem kill |
 
 ---
 
