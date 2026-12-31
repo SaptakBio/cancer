@@ -3065,8 +3065,8 @@ N_i,s_target_local(t2) = Sum over s in Set_live of Sum over s_next in Set_total 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
 | `rew(s -> s_next, s_target)` | A, B | Number of live `s_target` cells created by one `s -> s_next` jump | `0` = death/unrelated; `1` = stay, shift, or 1 matching daughter; `2` = symmetric division into two `s_target` |
-| `s_d1`, `s_d2` | A | Pair of daughter cell states produced jointly by `reproduce` | Can match (`rew = 2`) or differ (`rew = 1` for each distinct daughter state) |
-| `N_i,s_target_local(t2)` | B | Updated integer count of state `s_target` in box `i` before migration | Feeds directly into Step 11.3 swelling cap and Step 12.4 Binomial migration draw |
+| (`s_d1`, `s_d2`) | A | Pair of daughter cell states produced jointly by `reproduce` | Can match (`rew = 2`) or differ (`rew = 1` for each distinct daughter state) |
+| `N_i,s_target_local(t2)` | B | Updated integer count of state `s_target` in box `i` before migration | Feeds directly into Step 11.3 swelling cap and Eq. 12.4 Binomial migration draw |
 
 ---
 
@@ -3154,8 +3154,8 @@ Death_out_i,s(t2)       = ( Sum over mode of TrueDeath_i,s(t2, mode) ) + DivPare
 
 - **Why this term exists:** When a `G2M` parent cell divides into two `G1` daughters, the parent vanishes from its `G2M` state count (`Death_out_i,s` goes up by `1`) - just like a cell that died. If downstream equations used raw state-exit counts (`Death_out_i,s`), every single cell division would falsely create dead debris (`VolDead_inflow_i`), dump intracellular lysis toxins (`Prod_lysis`), and fire fake tumor antigen alarms (`Ag_tot`)!
 - **Why this math form:** Splitting `Death_out_i,s` explicitly into two disjoint pieces routes each piece to its exact physical destination:
-  - `TrueDeath_i,s(t2, mode)` (tagged by `apoptosis`, `necrosis`, or `immune_lysis`) feeds **only** dead debris & death water release (Step 11.5), lysis/DAMP release (Step 17.3), and systemic antigen priming (Step 18.1).
-  - `DivParent_i,s(t2)` pairs exclusively with `Birth_i,s(t2)` in Step 11.4 (`Birth_i,s - DivParent_i,s`) so mitosis draws free water only for the *net* new volume (`2 daughters - 1 parent = +1 cell`).
+  - `TrueDeath_i,s(t2, mode)` (tagged by `apoptosis`, `necrosis`, or `immune_lysis`) feeds **only** dead debris & death water release (Eq. 11.5), lysis/DAMP release (Eq. 17.3), and systemic antigen priming (Eq. 18.1).
+  - `DivParent_i,s(t2)` pairs exclusively with `Birth_i,s(t2)` in Eq. 11.4 (`Birth_i,s - DivParent_i,s`) so mitosis draws free water only for the *net* new volume (`2 daughters - 1 parent = +1 cell`).
 - **Edge case:** For non-dividing phases (`G0`, `G1`, `S`, `sen`), `DivParent_i,s = 0` identically, so `Death_out_i,s` equals total true deaths cleanly.
 
 ##### Part B - Births, State-to-State Flows, and Exact Balance Identity
@@ -3180,8 +3180,8 @@ N_i,s_local(t2) = N_i,s(t1) + Birth_i,s(t2) - Death_out_i,s(t2) + In_i,s(t2) - O
 
 | Symbol | Part | Physical / Biological Role | If This Increases (or Equals 0)... |
 | :--- | :---: | :--- | :--- |
-| `TrueDeath_i,s(t2, mode)` | A | Integer count of cells that genuinely died via pathway `mode` | Feeds Step 11.5 debris/water, Step 17.3 `Prod_lysis`, and Step 18.1 `Ag_tot`; never includes dividing parents |
-| `DivParent_i,s(t2)` | A | Integer count of `G2M` parent cells replaced by daughter pairs | Subtracted from `Birth_i,s` in Step 11.4 so mitosis draws water only for the 1 net new cell created per division |
+| `TrueDeath_i,s(t2, mode)` | A | Integer count of cells that genuinely died via pathway `mode` | Feeds Eq. 11.5 debris/water, Eq. 17.3 `Prod_lysis`, and Eq. 18.1 `Ag_tot`; never includes dividing parents |
+| `DivParent_i,s(t2)` | A | Integer count of `G2M` parent cells replaced by daughter pairs | Subtracted from `Birth_i,s` in Eq. 11.4 so mitosis draws water only for the 1 net new cell created per division |
 | `Birth_i,s(t2)` | B | Integer count of new daughter cells entering state `s` from divisions | Drives tumor growth and new mitotic mutant generation; `0` for states that cannot be born directly (e.g., `S`, `G2M`, `sen`) |
 | `Death_out_i,s(t2)` | A, B | Combined removal from state `s` (`TrueDeath + DivParent`) | Used strictly for state-count bookkeeping - never passed directly into debris or immune equations |
 | `In_i,s(t2)` | B | Pure non-dividing, non-lethal state-to-state flow entering state `s` from other live states | Shifts live population into state `s` without changing total cell count `N_tot_i` (`Sum In = Sum Out` across `Set_live`) |
@@ -3352,7 +3352,7 @@ dAmt_q(t, a) / dt =
   + Conv_vl_q(t, a)
 ```
 
-**High-level structure:** `Rate of change of drug mass in box a = (Part A: Needle injection) + (Part B: Net neighbor diffusion) - (Part C: Net capillary washout to blood) - (Part D: Decay and cellular binding) + (Part E: Fluid drag)`, while `p_body` acts as a whole-body peripheral storage reservoir buffering blood drug levels.
+**High-level structure:** The peripheral body `p_body` acts as a whole-body storage reservoir buffering blood drug levels (Part A), while each local-ODE tumor/margin box `a` evolves as `dAmt_q(t, a) / dt = (Part B: Needle injection + net neighbor diffusion) - (Part C: Net capillary washout to blood) + (Part D: Fluid drag minus decay and cellular binding)`.
 
 ##### Part A - Non-Tumor Peripheral Body Reservoir (`dAmt_q(t, p_body) / dt`)
 
@@ -4192,7 +4192,7 @@ Suit_ij,s(t)    = max( 0, 1 - ( phi_solid_j(t) / phi_max_j )^m_mig )
 - **Why this math form:**
   - *Geometry factor `D_mot_s * Area_ij / (V_geom_i * d_ij)`:* Matches the exact 3D finite-volume diffusion discretization (`(length^2 / time) * area / (volume * length) = 1 / time`). A cell leaves faster through a larger shared face (`Area_ij`) or out of a smaller box (`V_geom_i`), and slower when box centers are farther apart (`d_ij`).
   - *Destination space factor `max(0, 1 - (phi_solid_j / phi_max_j)^m_mig)`:* Stops cells from actively crawling into a neighbor box `j` that is already packed full.
-  - *ECM physical barrier `exp(-c_ecm_mig_s * phi_ecm_ij)`:* Dense collagen across the face acts as a porous mesh that slows crawling exponentially while staying strictly positive. When invasive clones secrete MMP (Step 11.3), `phi_ecm_ij` drops and `exp(-c_ecm_mig_s * phi_ecm_ij)` rises - directly linking matrix digestion to faster invasion.
+  - *ECM physical barrier `exp(-c_ecm_mig_s * phi_ecm_ij)`:* Dense collagen across the face acts as a porous mesh that slows crawling exponentially while staying strictly positive. When invasive clones secrete MMP (Eq. 11.3), `phi_ecm_ij` drops and `exp(-c_ecm_mig_s * phi_ecm_ij)` rises - directly linking matrix digestion to faster invasion.
   - *Chemotaxis bias `exp(Sum chi_mig_s,q * (h_q(j) - h_q(i)))`:* Uses bounded Hill differences `(h_q(j) - h_q(i)) in [-1, 1]` inside `exp(...)` so crawling stays strictly positive in all directions while biasing movement toward higher oxygen/nutrients (`chi > 0`) or away from high acid/toxins (`chi < 0`).
 - **Edge case:** For immobile cell states (`D_mot_s = 0`), active crawling shuts off (`r_crawl_ij,s = 0`), yet those cells can still be physically shoved outward by Part B when pressure builds.
 
@@ -4303,13 +4303,13 @@ Else:
 **Core idea:** When cells migrate from neighbor `j` into box `i`, they physically carry their own individual cell volume `cellSize_j,s` with them, so box `i`'s updated average cell size must be a count-weighted mix of staying cells and incoming immigrants.
 
 **Why it is shaped this way:**
-- **Exact conservation of total cellular volume across faces:** Because local drug and osmotic concentrations vary from box to box (Step 11.2), cells of the same state `s` can be swollen in box `j` (`cellSize_j,s` large) and normal-sized in box `i` (`cellSize_i,s` smaller). If we simply multiplied the new count `N_i,s(t + dt)` by box `i`'s old `cellSize_i,s`, crossing a face would silently create or destroy physical volume without transferring water.
+- **Exact conservation of total cellular volume across faces:** Because local drug and osmotic concentrations vary from box to box (Eq. 11.2), cells of the same state `s` can be swollen in box `j` (`cellSize_j,s` large) and normal-sized in box `i` (`cellSize_i,s` smaller). If we simply multiplied the new count `N_i,s(t + dt)` by box `i`'s old `cellSize_i,s`, crossing a face would silently create or destroy physical volume without transferring water.
 - **Exact telescoping sum:** Multiplying `cellSize_i,s_final` by `N_i,s(t + dt)` gives `N_i,s_stay * cellSize_i,s + Sum_j (F_mig_j_to_i,s * cellSize_j,s)`. Summing across all boxes `i` cancels every migrating cell's outgoing volume against its incoming volume identically - total `Sum_i VolCell_i` before and after migration is conserved to machine precision.
 - **`Else` branch for empty states (`N_i,s(t + dt) = 0`):** Prevents `0 / 0` when all cells of state `s` leave a box, keeping a valid positive reference `cellSize_i,s` ready in case state `s` re-enters later.
 
 **Extreme-case checks:**
 - *When no cells enter from neighbors (`F_mig_j_to_i,s = 0` for all `j`):* `N_i,s = N_i,s_stay`, so `cellSize_i,s_final = cellSize_i,s` unchanged.
-- *When cancer cells invade a previously empty healthy margin box (`N_i,s_stay = 0`, all `N_i,s` came from tumor rim box `j`):* The margin box automatically inherits the exact incoming volume `cellSize_j,s` of the invading cells, which then gradually adapts to the margin box's chemistry in the next step via Step 11.2.
+- *When cancer cells invade a previously empty healthy margin box (`N_i,s_stay = 0`, all `N_i,s` came from tumor rim box `j`):* The margin box automatically inherits the exact incoming volume `cellSize_j,s` of the invading cells, which then gradually adapts to the margin box's chemistry in the next step via Eq. 11.2.
 
 **Symbol Intuition Table**
 
@@ -4405,11 +4405,11 @@ Q_raw_i_to_j   = kappa_fl_ij(t) * ( Area_ij / d_ij ) * max( 0, P_fluid_i(t) - P_
 - **Why this term exists:** Interstitial water flows through the microscopic porous gaps between cells and collagen fibers from higher-pressure boxes into lower-pressure neighbors (Darcy's law).
 - **Why this math form:**
   - *`kappa_fl_0 * exp(-c_perm * phi_solid_i)`:* Tightly packed cells and dense ECM squeeze the pores shut, dropping hydraulic permeability exponentially while staying strictly positive (`> 0`).
-  - *Harmonic mean `kappa_fl_ij`:* Water crossing face `(i, j)` travels through half of box `i` and half of box `j` in series - just like diffusivity in Step 9.1, resistances in series combine via the harmonic mean, which guarantees exact face symmetry (`kappa_fl_ij = kappa_fl_ji`) and ensures a dense impermeable wall (`kappa_fl_j -> 0`) actually blocks flow (`kappa_fl_ij -> 0`).
-  - *Directed outflow `max(0, P_fluid_i - P_fluid_j)`:* Splits bidirectional Darcy flow cleanly into one-way non-negative outflows (`Q_raw_i_to_j >= 0` leaving `i`, and `Q_raw_j_to_i >= 0` entering `i` from `j`) so Equation 13.3's outflow limiter and Step 9.2's upwind drug convection plug in directly.
+  - *Harmonic mean `kappa_fl_ij`:* Water crossing face `(i, j)` travels through half of box `i` and half of box `j` in series - just like diffusivity in Eq. 9.1, resistances in series combine via the harmonic mean, which guarantees exact face symmetry (`kappa_fl_ij = kappa_fl_ji`) and ensures a dense impermeable wall (`kappa_fl_j -> 0`) actually blocks flow (`kappa_fl_ij -> 0`).
+  - *Directed outflow `max(0, P_fluid_i - P_fluid_j)`:* Splits bidirectional Darcy flow cleanly into one-way non-negative outflows (`Q_raw_i_to_j >= 0` leaving `i`, and `Q_raw_j_to_i >= 0` entering `i` from `j`) so Equation 13.3's outflow limiter and Eq. 9.2's upwind drug convection plug in directly.
 - **Edge case:** When two neighbors sit at equal fluid pressure (`P_fluid_i = P_fluid_j`), `Q_raw_i_to_j = Q_raw_j_to_i = 0`.
 
-**How the parts interact:** Parts A, B, and C reproduce the famous **Baxter–Jain tumor pressure profile** automatically: inside the tumor, leaky capillaries (`L_vasc_i > 0`) push water in while crushed lymphatics (`L_lymph_i ~ 0`) fail to drain it, so `P_fluid_i` climbs to a high flat plateau near `P_cap_eff`. At the tumor rim bordering healthy margin boxes (which have working lymphatics and low `P_fluid`), `P_fluid` drops steeply - driving strong outward Darcy flow (`Q_raw_i_to_j`) that flushes drugs outward (Step 9.2) and pushes CAR-T cells away (Step 19c).
+**How the parts interact:** Parts A, B, and C reproduce the famous **Baxter–Jain tumor pressure profile** automatically: inside the tumor, leaky capillaries (`L_vasc_i > 0`) push water in while crushed lymphatics (`L_lymph_i ~ 0`) fail to drain it, so `P_fluid_i` climbs to a high flat plateau near `P_cap_eff`. At the tumor rim bordering healthy margin boxes (which have working lymphatics and low `P_fluid`), `P_fluid` drops steeply - driving strong outward Darcy flow (`Q_raw_i_to_j`) that flushes drugs outward (Eq. 9.2) and pushes CAR-T cells away (Step 19c).
 
 **Symbol Intuition Table (Shared Across Equation 13.2)**
 
@@ -4465,7 +4465,7 @@ V_drain_max_i = max( 0, VolFluid_i(t) - VolFluid_min_i )
 beta_fl_i     = V_drain_max_i / ( Q_out_raw_i * dt )   if Q_out_raw_i * dt > V_drain_max_i   else 1
 ```
 
-- **Why this term exists:** Because `P_fluid_i` depends on *total* volume `V_phys_i` (including dense cells and ECM), a heavily packed box can still have very high `P_fluid_i` even when its free interstitial water `VolFluid_i` is already down near `VolFluid_min_i`. Without an outflow limiter, high `P_fluid_i` would keep pushing water out and drive `VolFluid_i` below `VolFluid_min_i` (or even negative), even when Step 11.4 caps cell swelling at zero.
+- **Why this term exists:** Because `P_fluid_i` depends on *total* volume `V_phys_i` (including dense cells and ECM), a heavily packed box can still have very high `P_fluid_i` even when its free interstitial water `VolFluid_i` is already down near `VolFluid_min_i`. Without an outflow limiter, high `P_fluid_i` would keep pushing water out and drive `VolFluid_i` below `VolFluid_min_i` (or even negative), even when Eq. 11.4 caps cell swelling at zero.
 - **Why this math form:** Separating raw fluxes into strictly non-negative inflows and outflows isolates the exact worst-case water volume trying to leave box `i` during `[t, t + dt]` (`Q_out_raw_i * dt`). Dividing the safe drainable budget `V_drain_max_i` by `Q_out_raw_i * dt` produces a dimensionless throttle `beta_fl_i in [0, 1]` that trims all outgoing channels proportionally - and because the branch only runs when `Q_out_raw_i * dt > V_drain_max_i >= 0`, `Q_out_raw_i * dt > 0` strictly (zero division-by-zero risk).
 - **Edge case:** In normal hydrated boxes where `VolFluid_i` has plenty of water above `VolFluid_min_i`, `beta_fl_i = 1` and the limiter stays completely inactive.
 
@@ -4487,7 +4487,7 @@ netFluidEx_i(t) = Q_vasc_eff_i - Q_lymph_eff_i
   - *Inflows are never throttled:* `Q_vasc_in_i >= 0`, `Q_fl_j_to_i >= 0`, and external needle carrier fluid `Q_inj_i(t) >= 0` (from drug depots in Step 10 or CAR-T injections in Step 19) only *add* water to box `i`, so they can never push `VolFluid_i` below `VolFluid_min_i`.
 - **Edge case:** Even in the worst case where every inflow is `0` (`Q_vasc_in_i = Q_fl_j_to_i = Q_inj_i = 0`) and `beta_fl_i < 1`, total water leaving box `i` equals `beta_fl_i * Q_out_raw_i * dt = V_drain_max_i` exactly, leaving `VolFluid_i(t) + netFluidEx_i(t) * dt = VolFluid_min_i` strictly.
 
-**How the parts interact:** Parts A and B close the first half of the model's fluid positivity guarantee (`VolFluid_i(t) + netFluidEx_i(t) * dt >= VolFluid_min_i`), which hands a strictly non-negative water budget to Step 11.4's mitosis and swelling caps (`alpha_swell_i`) AND hands strictly non-negative, mass-conserving directed fluid streams (`Q_fl_i_to_j`, `Q_vasc_in_i`, `beta_fl_i * Q_vasc_out_i`, `Q_lymph_eff_i`) to Step 9.2's upwind convective solute transport.
+**How the parts interact:** Parts A and B close the first half of the model's fluid positivity guarantee (`VolFluid_i(t) + netFluidEx_i(t) * dt >= VolFluid_min_i`), which hands a strictly non-negative water budget to Eq. 11.4's mitosis and swelling caps (`alpha_swell_i`) AND hands strictly non-negative, mass-conserving directed fluid streams (`Q_fl_i_to_j`, `Q_vasc_in_i`, `beta_fl_i * Q_vasc_out_i`, `Q_lymph_eff_i`) to Eq. 9.2's upwind convective solute transport.
 
 **Symbol Intuition Table (Shared Across Equation 13.3)**
 
@@ -4496,9 +4496,9 @@ netFluidEx_i(t) = Q_vasc_eff_i - Q_lymph_eff_i
 | `Q_out_raw_i` | A | Sum of all raw outgoing water rates (vessels, lymphatics, Darcy faces) | If `Q_out_raw_i * dt > V_drain_max_i`, triggers `beta_fl_i < 1` to protect the hydration floor |
 | `V_drain_max_i` | A | Free water currently available above `VolFluid_min_i` | Drops to `0` if box hits floor (`beta_fl_i = 0`, halting all fluid drainage until inflows refill box) |
 | `beta_fl_i` | A, B | Symmetric outflow throttling factor in `[0, 1]` | `1` = unconstrained physical flow; `< 1` scales down all outgoing channels equally while keeping face flux conserved |
-| `Q_fl_i_to_j` | B | Final conservative directed Darcy water flow from box `i` to neighbor `j` | Used identically as outflow for `i`, inflow for `j`, and convective solute carrier in Step 9.2 |
+| `Q_fl_i_to_j` | B | Final conservative directed Darcy water flow from box `i` to neighbor `j` | Used identically as outflow for `i`, inflow for `j`, and convective solute carrier in Eq. 9.2 |
 | `Q_inj_i(t)` | B | External needle carrier liquid volume rate (Step 10 drug or Step 19 CAR-T) | Adds water directly into box `i`, raising `P_fluid_i` on the next step to drive outward convective spread; `0` without local injection |
-| `netFluidEx_i(t)` | B | Final conservative net interstitial fluid rate entering box `i` | Feeds directly into Step 11.4's `VolFluid_i(t + dt)` update |
+| `netFluidEx_i(t)` | B | Final conservative net interstitial fluid rate entering box `i` | Feeds directly into Eq. 11.4's `VolFluid_i(t + dt)` update |
 
 ---
 
@@ -4511,7 +4511,7 @@ dt_sub << ( d_min^2 ) / max( K_fluid * kappa_fl_max, K_solid * mu_adv_max )
 **Core idea:** Both Darcy fluid flow and solid-pressure cell pushing behave mathematically like pressure-diffusion equations whose explicit time-step limit shrinks with the **square** of the smallest octree box width (`d_min^2`), so deeply refined boxes require either a smaller global `dt` or faster internal sub-steps (`dt_sub = dt / n_sub`) to avoid pressure oscillations.
 
 **Why it is shaped this way:**
-- **Why `d_min^2` in the numerator:** In both Step 12.3 (`r_push_ij,s`) and Step 13.2 (`Q_raw_i_to_j / V_geom_i`), flux per unit volume scales with `Area_ij / (V_geom_i * d_ij) = d_ij^2 / (d_ij^3 * d_ij) = 1 / d_ij^2`. Every time an octree box splits 1-to-8 in Step 14, its side length `d_ij` cuts in half, which increases explicit flux stiffness by **4x** (`(1/2)^2 = 1/4`). The finest active box (`d_min`, bounded below by `V_min_box^(1/3)`) is always the strictest bottleneck.
+- **Why `d_min^2` in the numerator:** In both Eq. 12.3 (`r_push_ij,s`) and Eq. 13.2 (`Q_raw_i_to_j / V_geom_i`), flux per unit volume scales with `Area_ij / (V_geom_i * d_ij) = d_ij^2 / (d_ij^3 * d_ij) = 1 / d_ij^2`. Every time an octree box splits 1-to-8 in Step 14, its side length `d_ij` cuts in half, which increases explicit flux stiffness by **4x** (`(1/2)^2 = 1/4`). The finest active box (`d_min`, bounded below by `V_min_box^(1/3)`) is always the strictest bottleneck.
 - **Why `max(K_fluid * kappa_fl_max, K_solid * mu_adv_max)` in the denominator:** Check the physical units: `K_fluid` (`pressure`) times `kappa_fl_max` (`length^2 / (pressure * time)`) equals `length^2 / time` - an **effective fluid pressure-diffusion coefficient**! Likewise, `K_solid * mu_adv_max` is the **effective solid pressure-diffusion coefficient** (`length^2 / time`). Dividing `d_min^2` by the larger of the two gives the exact characteristic time (`time`) for a pressure wave to cross the smallest box.
 - **Why sub-stepping (`dt_sub = dt / n_sub`) is offered:** Local biological events (cell division, drug decay, immune exhaustion) evolve over hours, whereas fluid pressure across tiny split boxes can stiffen to minutes. Running `n_sub` cheap mechanical/fluid sub-steps inside each outer Markov step keeps the simulation numerically stable without forcing you to run expensive Markov/PK updates every few seconds.
 
@@ -4723,7 +4723,7 @@ V_geom_i > V_min_box   AND   ( Het_i(t) > Het_split  OR  cancer enters coarse ma
 ```
 
 - **Why this term exists:** On a fixed Eulerian grid, splitting is NOT caused by box swelling - it is a smart computational microscope that zooms in on steep biological fronts (`Het_i > Het_split`), newly invaded healthy margin boxes, and localized needle depots (`Set_loc_q`, `R_CAR_inj > 0`) while keeping uniform background tissue coarse.
-- **Why this math form:** Enforcing `V_geom_i > V_min_box` sets a hard resolution floor for two vital reasons: (1) physically, boxes must stay large enough to hold macroscopic tissue mixtures and well-defined local concentrations; (2) numerically, Step 13.4's CFL timestep shrinks by 4x per refinement level, so `V_min_box` caps the worst-case timestep stiffness (`d_min >= V_min_box^(1/3)`). Optional **2:1 balance** prevents a coarse box from touching 16 tiny boxes on one face, keeping neighbor gradients clean.
+- **Why this math form:** Enforcing `V_geom_i > V_min_box` sets a hard resolution floor for two vital reasons: (1) physically, boxes must stay large enough to hold macroscopic tissue mixtures and well-defined local concentrations; (2) numerically, Eq. 13.4's CFL timestep shrinks by 4x per refinement level, so `V_min_box` caps the worst-case timestep stiffness (`d_min >= V_min_box^(1/3)`). Optional **2:1 balance** prevents a coarse box from touching 16 tiny boxes on one face, keeping neighbor gradients clean.
 - **Edge case:** Even if `Het_i = 1` across a razor-sharp surgical margin, once a box hits `V_geom_i <= V_min_box` it stops subdividing further.
 
 ##### Part B - Exact Integer Conservation for Cells and Lagged Deaths (Multinomial Split)
@@ -4930,7 +4930,7 @@ MTT_u   = ( m_tr_u + 1 ) / k_tr_u
   - *Allowing `k_circ_u != k_tr_u`:* Classic Friberg (2002) sets `k_circ_u = k_tr_u` for short-lived neutrophils, which gives `Stem_u0 = W_u0`. Decoupling `k_circ_u` lets the exact same template model long-lived mature cells like RBCs (~120 days) or platelets (~7–10 days) alongside fast-shedding mucosa, with exact baseline steady state `(k_circ_u / k_tr_u) * W_u0` (setting every derivative to `0` yields `k_tr_u * Tr_u,m_tr_u_0 = k_circ_u * W_u0`).
 - **Edge case:** Setting `u = neutrophils`, `m_tr_u = 3`, `k_tr_u = k_circ_u`, and `E_kill_u = 0` reproduces the exact 5-compartment clinical Friberg model.
 
-**How the parts interact:** Because `W_u` lags behind `Stem_u` by `MTT_u`, giving a second chemo dose too soon catches `Stem_u` before it has recovered, causing cumulative bone-marrow collapse (`W_u < W_u_crit`) AND starving the tumor of cleanup macrophages (`Mac_i` in Step 11.6) and adaptive T-cell replenishment (`E_c` in Step 18a) via the normalized marrow ratio `W_marrow(t) / W_marrow0`.
+**How the parts interact:** Because `W_u` lags behind `Stem_u` by `MTT_u`, giving a second chemo dose too soon catches `Stem_u` before it has recovered, causing cumulative bone-marrow collapse (`W_u < W_u_crit`) AND starving the tumor of cleanup macrophages (`Mac_i` in Eq. 11.6) and adaptive T-cell replenishment (`E_c` in Step 18a) via the normalized marrow ratio `W_marrow(t) / W_marrow0`.
 
 **Symbol Intuition Table (Shared Across Equation 15.1)**
 
@@ -5143,7 +5143,7 @@ E_CAR_iA(t) * ( N_CAR_pos_i(t) / (K_eng * V_geom_i + N_CAR_pos_i(t)) )
   - *Octree invariance via `K_mac_crs * V_geom_i`:* Again converts `Mac_i` into local macrophage density (`Mac_i / V_geom_i`), ensuring grid refinement never distorts CRS severity.
 - **Edge case:** If local macrophages were heavily depleted by prior chemotherapy (`Mac_i -> 0`), the multiplier collapses cleanly to `1` (baseline CAR-T-only signal without macrophage amplification).
 
-**How the parts interact:** Because `Eng_CAR_tot(t)` scales with both tumor burden (`N_CAR_pos_i`) and macrophage infiltration (`Mac_i`, which itself surges in Step 11.6 as dead tumor debris piles up), a large tumor hit with a single massive CAR-T bolus creates a self-reinforcing CRS spike - explaining why debulking the tumor first or splitting CAR-T doses lowers storm risk dramatically.
+**How the parts interact:** Because `Eng_CAR_tot(t)` scales with both tumor burden (`N_CAR_pos_i`) and macrophage infiltration (`Mac_i`, which itself surges in Eq. 11.6 as dead tumor debris piles up), a large tumor hit with a single massive CAR-T bolus creates a self-reinforcing CRS spike - explaining why debulking the tumor first or splitting CAR-T doses lowers storm risk dramatically.
 
 **Symbol Intuition Table (Shared Across Equation 16.1)**
 
@@ -5152,7 +5152,7 @@ E_CAR_iA(t) * ( N_CAR_pos_i(t) / (K_eng * V_geom_i + N_CAR_pos_i(t)) )
 | `E_CAR_iA(t)` | A | Active (non-exhausted) CAR-T cell count inside box `i` (Step 19) | Scales CRS engagement linearly; exhausted `E_CAR_iX` cells do not drive CRS |
 | `N_CAR_pos_i(t)` | A | Target-antigen-weighted cancer cell burden in box `i` (Step 19) | Higher tumor burden saturates engagement toward `1`; `0` (clearance or antigen escape) shuts off tumor CRS |
 | `K_eng` | A | Target cancer cell density (`cells / volume`) for 50% CAR-T engagement | Lower `K_eng` means CAR-T cells stay fully engaged even at sparse tumor densities |
-| `Mac_i(t)` | B | Local active macrophage count inside box `i` (Step 11.6) | More macrophages amplify IL-6 storm output up to `(1 + b_mac_crs)`-fold; `0` leaves baseline `1` |
+| `Mac_i(t)` | B | Local active macrophage count inside box `i` (Eq. 11.6) | More macrophages amplify IL-6 storm output up to `(1 + b_mac_crs)`-fold; `0` leaves baseline `1` |
 | `b_mac_crs` | B | Max macrophage CRS amplification factor | Higher `b_mac_crs` makes myeloid-rich tumors far more prone to severe CRS; `0` turns off macrophage amplification (leaving baseline `1`) |
 | `K_mac_crs` | B | Half-max macrophage density (`cells / volume`) for CRS amplification | Lower `K_mac_crs` triggers strong IL-6 amplification even with sparse macrophages; higher values require denser macrophage infiltration to saturate |
 
@@ -5332,7 +5332,7 @@ Prod_acid(t, i) = Sum over s in Set_live of
 - **`p_acid_s * ( 1 + g_hyp_acid_s * (1 - h_O2(t, i)) )`:** The `1` inside the parentheses captures the **Warburg effect** - many cancer clones run aerobic glycolysis and export acid (`p_acid_s > 0`) even when oxygen is plentiful, whereas healthy cells have low `p_acid_s`. The `+ g_hyp_acid_s * (1 - h_O2)` term captures the **Pasteur effect** - whenever local oxygen drops (`1 - h_O2` rises toward `1`), cells switch heavily to anaerobic glycolysis and multiply acid output by up to `(1 + g_hyp_acid_s)`-fold.
 - **Linear sum over `N_i,s(t)` with start-of-step `h_O2(t, i)`:** Summing linearly across cell counts makes `Prod_acid(t, i)` strictly extensive (conserved identically when boxes split or merge in Step 14), and holding `h_O2(t, i)` quasi-static at start-of-step `t` keeps Step 9's Category 3 transport ODE strictly linear in `Amt_acid`.
 - **Category 3 buffering (`C_homeo_acid > 0`, `k_decay_acid = 0`, `k_bind_acid = 0`):** Protons do not spontaneously decay away (`k_decay_acid = 0`); instead, circulating blood buffers tissue pH back toward normal arterial baseline `C_homeo_acid` via `-k_vasc_acid(i) * (Amt_acid - C_homeo_acid * AV_acid)`. In well-perfused `Set_Nc`, strong blood washout keeps acidity mild; in poorly perfused hypoxic `Set_Np` cores, low `k_vasc_acid` plus high `1 - h_O2` causes severe acidosis.
-- **Multi-module downstream hooks:** Through its centered Hill responses (`dh_acid`, `h_add_acid` from Step 7a), `acid` simultaneously accelerates MMP collagen digestion (`beta_deg_acid > 0` in Step 11.3), injures healthy stromal cells and neutralizes weak-base chemo drugs via 2-way interactions (Step 7b), and drives endogenous T-cell and CAR-T exhaustion (`c_acid_exh`, `c_acid_CAR` in Steps 18–19).
+- **Multi-module downstream hooks:** Through its centered Hill responses (`dh_acid`, `h_add_acid` from Step 7a), `acid` simultaneously accelerates MMP collagen digestion (`beta_deg_acid > 0` in Eq. 11.3), injures healthy stromal cells and neutralizes weak-base chemo drugs via 2-way interactions (Step 7b), and drives endogenous T-cell and CAR-T exhaustion (`c_acid_exh`, `c_acid_CAR` in Steps 18–19).
 
 **Extreme-case checks:**
 - *Healthy well-perfused margin (`p_acid_s` tiny, `h_O2 ~ h_ref_O2`, high `k_vasc_acid`):* `C_acid(t, i)` stays at `C_homeo_acid`, giving `dh_acid = 0` and `h_add_acid = 0` (zero fake acid toxicity or T-cell exhaustion at normal blood pH).
@@ -5387,7 +5387,7 @@ Sum over s in Set_sen of [ sigma_sasp_s * N_i,s(t) ]
 - **Why this math form:** Summing `sigma_sasp_s * N_i,s(t)` directly over all live senescent states gives a steady continuous source rate (`amount / time`) that persists as long as senescent cells remain alive in box `i`, and scales extensively across octree splits and merges.
 - **Edge case:** Setting `sigma_sasp_s = 0` cleanly turns off SASP secretions so `Prod_lysis` reflects purely acute cell-death spills.
 
-**How the parts interact:** Feeding `Prod_lysis` into Step 9's Category 3 ODE with `C_homeo_lysis = 0` and `k_decay_lysis > 0` creates a localized, diffusing chemical halo around necrotic cores, post-ablation/post-radiation kill zones, and senescent pockets. Its Hill signal `h_lysis(t, i)` pulls double duty across the model: driving bystander damage and SASP-mediated resistance in Step 7, recruiting cleanup macrophages (`eta_Mac_lys`, Step 11.6), and attracting and chemotactically steering adaptive T cells and CAR-T cells (`eta_T`, `chi_T`, `eta_CAR_inf`, `chi_CAR` in Steps 18–19).
+**How the parts interact:** Feeding `Prod_lysis` into Step 9's Category 3 ODE with `C_homeo_lysis = 0` and `k_decay_lysis > 0` creates a localized, diffusing chemical halo around necrotic cores, post-ablation/post-radiation kill zones, and senescent pockets. Its Hill signal `h_lysis(t, i)` pulls double duty across the model: driving bystander damage and SASP-mediated resistance in Step 7, recruiting cleanup macrophages (`eta_Mac_lys`, Eq. 11.6), and attracting and chemotactically steering adaptive T cells and CAR-T cells (`eta_T`, `chi_T`, `eta_CAR_inf`, `chi_CAR` in Steps 18–19).
 
 **Symbol Intuition Table (Shared Across Equation 17.3)**
 
@@ -5444,7 +5444,7 @@ Ag_vac_sys(t)
 - **Why this math form:**
   - *`1 + ...` structure:* The `1` represents baseline antigen drainage via tissue lymphatics and resident dendritic cells even when macrophages are scarce; macrophage assistance saturates cleanly at `+ b_apc`, and adjuvant activation adds up to `+ b_adj`.
   - *`K_apc * V_geom_i` in the denominator:* Dividing top and bottom by `V_geom_i` makes the macrophage boost a pure function of local macrophage **density** (`Mac_i / V_geom_i`). Splitting 1 box into 8 divides `Mac_i`, `V_geom_i`, and `TrueDeath_i,s` by 8 together, leaving `Ag_tot(t)` strictly invariant under octree splits and merges.
-- **Edge case:** Heavy myelosuppressive chemo that depletes `Mac_i` (Step 11.6) strips away the `b_apc` boost, naturally modeling how toxic chemo weakens immune priming even while killing tumor cells.
+- **Edge case:** Heavy myelosuppressive chemo that depletes `Mac_i` (Eq. 11.6) strips away the `b_apc` boost, naturally modeling how toxic chemo weakens immune priming even while killing tumor cells.
 
 **How the parts interact:** `Ag_tot(t)` acts as the bridge from 3D spatial killing (chemo, radiation, cryoablation, or CAR-T) up to systemic immune memory: violent local killing inside macrophage-rich boxes floods `Ag_tot(t)`, expanding the central hunter pool `E_c(t)` in Equation 18.2 to hunt down surviving clones across the entire tumor.
 
@@ -5484,7 +5484,7 @@ dE_c / dt = s_E * ( W_marrow(t) / W_marrow0 )
           + Sum over i in Set_grid_active(t) of Efflux_T_i(t)
 ```
 
-**High-level structure:** `Rate of change of circulating tumor-reactive T cells = (Part A: Bone-marrow replenishment) + (Part B: Antigen-driven clonal expansion capped by shared lymphoid space) - (Part C: Natural turnover and chemo lymphodepletion) + (Part D: Exact blood-to-tumor trafficking balance)`.
+**High-level structure:** `Rate of change of circulating tumor-reactive T cells = (Part A: Bone-marrow replenishment & shared lymphoid niche) + (Part B: Immunotherapy-modulated antigen priming) + (Part C: Net blood-to-tumor trafficking minus natural turnover and chemo lymphodepletion)`.
 
 ##### Part A - Marrow-Coupled Replenishment and Shared Lymphoid Niche (`f_niche`)
 
@@ -5574,7 +5574,7 @@ Efflux_T_i(t) = k_eff_i * E_iA(t)
 - **Why this term exists:** Even when a patient has millions of tumor-reactive T cells in their blood (`E_c`), solid tumors often stay "immune-excluded" because dense collagen stroma wraps around the tumor and blocks T cells from crossing out of blood vessels, whereas inflammatory DAMP/lysis signals (`h_lysis`) activate vessel walls and pull T cells inside.
 - **Why this math form:**
   - *`k_inf_i * V_geom_i` (intensive perfusion rate times box volume):* High in well-perfused `Set_Nc`, near `0` in hypoxic `Set_Np`. Scaling by `V_geom_i` keeps infiltration per unit volume strictly invariant when boxes split or merge in Step 14.
-  - *`exp(-c_ecm_T * phi_ecm_i)`:* Exponentially suppresses T-cell entry in dense fibrotic stroma while staying strictly positive; when MMP enzymes digest collagen (Step 11.3), `phi_ecm_i` drops and T-cell entry opens up.
+  - *`exp(-c_ecm_T * phi_ecm_i)`:* Exponentially suppresses T-cell entry in dense fibrotic stroma while staying strictly positive; when MMP enzymes digest collagen (Eq. 11.3), `phi_ecm_i` drops and T-cell entry opens up.
   - *`1 + eta_T * h_lysis(t, i)`:* Baseline immune patrol (`1`) gets boosted up to `(1 + eta_T)`-fold when dying tumor cells or senescent SASP cells emit `h_lysis` alarms (Step 17c).
 - **Edge case:** Setting `k_eff_i = 0` models complete local T-cell retention once extravasated; inside an avascular necrotic core (`k_inf_i = 0`), T cells can only arrive by crawling in from well-perfused rim neighbors via Part B.
 
@@ -5780,7 +5780,7 @@ Ag_CAR_tot(t)  = Sum over i in Set_grid_active(t) of N_CAR_pos_i(t)
 - **Why this term exists:** Engineered CAR-T cells only recognize the specific surface marker(s) built into their receptor (`alpha_CAR`), completely separate from the natural MHC antigens (`alpha_imm`) hunted by endogenous T cells in Step 18. Tracking `alpha_CAR` per clone lets CAR-negative mutants survive and cause clinical **antigen-negative relapse**.
 - **Why this math form:**
   - *Dual-target OR-gate `1 - (1 - alpha_CAR1) * (1 - alpha_CAR2)`:* Represents probabilistic union across two targets. If a clone expresses *either* Antigen 1 or Antigen 2 at `1`, `alpha_CAR = 1` - meaning the tumor must lose *both* targets simultaneously to escape (`alpha_CAR1 = alpha_CAR2 = 0`).
-  - *Antigen-weighted counts `N_CAR_pos_i` and `Ag_CAR_tot`:* Weighting each cancer state by `alpha_CAR(clone(s)) in [0, 1]` means dimly expressing clones stimulate less CAR-T proliferation (Eq. 19.4), less CRS (Step 16.1), and less memory reactivation (Eq. 19.2) than brightly expressing clones, while keeping counts strictly extensive across octree splits and merges.
+  - *Antigen-weighted counts `N_CAR_pos_i` and `Ag_CAR_tot`:* Weighting each cancer state by `alpha_CAR(clone(s)) in [0, 1]` means dimly expressing clones stimulate less CAR-T proliferation (Eq. 19.4), less CRS (Eq. 16.1), and less memory reactivation (Eq. 19.2) than brightly expressing clones, while keeping counts strictly extensive across octree splits and merges.
 - **Edge case:** If all surviving cancer clones mutate to `alpha_CAR = 0`, `N_CAR_pos_i = Ag_CAR_tot = 0` - shutting down CAR-T killing, local CAR-T proliferation, and tumor-driven CRS simultaneously.
 
 ##### Part B - Split IV vs. Direct Intratumoral Administration (`R_CAR`, `w_CAR_i`, Boluses)
@@ -5791,7 +5791,7 @@ R_CAR_inj(t,i) = w_CAR_i * R_CAR_loc(t)       (with Sum over i of w_CAR_i = 1)
 ```
 
 - **Why this term exists:** In solid carcinomas, IV-infused CAR-T cells (`R_CAR_sys`, `Dose_CAR_sys`) often get trapped in the lungs, cause off-tumor organ damage (`Step 15b`), or bounce off high tumor fluid pressure and dense collagen (`f_bar_i` in Eq. 19.3). Direct intratumoral / locoregional injection (`R_CAR_inj`, `Dose_CAR_loc`) places active CAR-T cells directly inside the tumor core, bypassing vascular entry barriers completely.
-- **Why this math form:** Normalizing the spatial needle-depot weights (`Sum w_CAR_i = 1`, conserved under Step 14 split/merge) guarantees total delivered living cells equal `R_CAR_loc` (or `Dose_CAR_loc`) identically. Adding the injection's liquid carrier medium into `Q_inj_i(t)` (Step 13.3) transiently raises local `P_fluid_i`, which physically helps push injected CAR-T cells outward from the needle depot via `rf_CAR * Q_fl_i_to_j` (Eq. 19.3).
+- **Why this math form:** Normalizing the spatial needle-depot weights (`Sum w_CAR_i = 1`, conserved under Step 14 split/merge) guarantees total delivered living cells equal `R_CAR_loc` (or `Dose_CAR_loc`) identically. Adding the injection's liquid carrier medium into `Q_inj_i(t)` (Eq. 13.3) transiently raises local `P_fluid_i`, which physically helps push injected CAR-T cells outward from the needle depot via `rf_CAR * Q_fl_i_to_j` (Eq. 19.3).
 - **Edge case:** Setting `R_CAR_loc = Dose_CAR_loc = 0` recovers standard IV CAR-T therapy; setting `R_CAR_sys = Dose_CAR_sys = 0` models pure intratumoral CAR-T therapy (from which cells can still gradually spill into `E_CAR_c` via `Efflux_CAR_i`).
 
 **How the parts interact:** Part A defines what the CAR-T cells can "see" in every voxel, while Part B gives the schedule optimizer full control over *where* living CAR-T cells start - letting it compare IV infusion, split dosing, and multi-site intratumoral injection head-to-head against Step 15b off-tumor damage and Step 16 CRS caps.
@@ -5996,7 +5996,7 @@ Prolif_CAR_i(t) = rho_CAR_loc * phi_crowd_imm_i(t) * ( 1 + g_IL2_CAR * h_IL2(t, 
                 * ( N_CAR_pos_i(t) / (K_prolif_CAR * V_geom_i + N_CAR_pos_i(t)) ) * E_CAR_iA(t)
 ```
 
-- **Why this term exists:** Unlike conventional drugs that only dilute and decay after dosing, CAR-T is a **living drug** that self-amplifies specifically where target-positive cancer cells live (creating dramatic local expansion - and visible MRI pseudoprogression via `VolCell_i` in Step 11.1 - plus mitosis water demand in Step 11.4).
+- **Why this term exists:** Unlike conventional drugs that only dilute and decay after dosing, CAR-T is a **living drug** that self-amplifies specifically where target-positive cancer cells live (creating dramatic local expansion - and visible MRI pseudoprogression via `VolCell_i` in Step 11.1 - plus mitosis water demand in Eq. 11.4).
 - **Why this math form:**
   - *Octree-invariant target saturation `N_CAR_pos_i / (K_prolif_CAR * V_geom_i + N_CAR_pos_i)`:* Dividing top and bottom by `V_geom_i` makes expansion depend purely on local target cell **density**, shutting off cleanly once target cells are cleared (`N_CAR_pos_i = 0`) and capping division speed at `rho_CAR_loc` in dense tumors.
   - *Mechanical crowding `phi_crowd_imm_i(t)`:* Prevents rapidly dividing CAR-T cells from packing a fixed Eulerian box past `phi_max_i`.
@@ -6069,7 +6069,7 @@ haz_death_CAR_i(s, t) = A_CAR * alpha_CAR(s)
 **Core idea:** Active CAR-T cells kill target-expressing cells based on the local effector-to-target ratio (`r_CAR_i`) - including any CAR-target-bearing healthy margin cells in the denominator so a handful of stray CAR-T cells cannot artificially wipe out healthy margin tissue - while automatically triggering secondary natural T-cell immunity (**epitope spreading**) through the deaths they cause.
 
 **Why it is shaped this way:**
-- **Why `N_CAR_target_all_i` includes healthy cells with `alpha_CAR(s) > 0`:** In Step 18.5, endogenous T cells ignore healthy tissue (`alpha_imm = 0`), so dividing by `N_cancer_i` alone works cleanly. For CAR-T, however, resident healthy margin cells (`Set_healthy`) can weakly express the CAR target (`alpha_CAR(lineage) > 0`) to model local on-target/off-tumor margin injury. If `r_CAR_i` only put `N_cancer_i` in the denominator, then in a pure healthy margin box (`N_cancer_i = 0`, `10,000` weakly target-positive healthy cells), `r_CAR_i` would divide by tiny `eps_T * V_geom_i` and explode - letting 5 stray CAR-T cells kill 10,000 healthy cells at full saturating speed `A_CAR * alpha_CAR`! Including target-expressing healthy cells in `N_CAR_target_all_i` preserves exact handling-time physics everywhere while staying octree scale-invariant.
+- **Why `N_CAR_target_all_i` includes healthy cells with `alpha_CAR(s) > 0`:** In Eq. 18.5, endogenous T cells ignore healthy tissue (`alpha_imm = 0`), so dividing by `N_cancer_i` alone works cleanly. For CAR-T, however, resident healthy margin cells (`Set_healthy`) can weakly express the CAR target (`alpha_CAR(lineage) > 0`) to model local on-target/off-tumor margin injury. If `r_CAR_i` only put `N_cancer_i` in the denominator, then in a pure healthy margin box (`N_cancer_i = 0`, `10,000` weakly target-positive healthy cells), `r_CAR_i` would divide by tiny `eps_T * V_geom_i` and explode - letting 5 stray CAR-T cells kill 10,000 healthy cells at full saturating speed `A_CAR * alpha_CAR`! Including target-expressing healthy cells in `N_CAR_target_all_i` preserves exact handling-time physics everywhere while staying octree scale-invariant.
 - **Saturating ratio Hill curve `h_CAR(t, i) in [0, 1]`:** Caps per-cell killing hazard smoothly at `A_CAR` when CAR-T cells vastly outnumber targets (`r_CAR_i >> r50_car`), and throttles killing when CAR-T cells are overwhelmed by a dense mass (`r_CAR_i << r50_car`).
 - **State-specific `alpha_CAR(s)` and `p_evade_eff(s)`:** Multiplying by `alpha_CAR(s)` instantly grants complete immunity to antigen-loss mutants (`alpha_CAR = 0`) and healthy lineages lacking the marker, while setting `p_evade_eff(s) = 0` for `Set_healthy` reflects that healthy cells do not deploy tumor-clone checkpoint evasion shields (`p_evade(clone)`), whereas PD-L1-high cancer clones shield themselves until local anti-PD-1 (`eta_PD1_CAR * h_PD1`) strips the shield away.
 - **Emergent epitope spreading (no extra equations required):** Because `haz_death_CAR_i` adds straight into Step 7c's Stage 1 `death` hazard (and Step 7e's `immune_lysis` mode), every cancer cell killed by CAR-T generates real `TrueDeath_i,s(t, immune_lysis)` counts. Those deaths automatically feed `Prod_lysis` (Step 17c, recruiting macrophages and endogenous T cells) and `Ag_tot(t)` (Step 18a, priming systemic endogenous T cells `E_c` against *all* antigens `alpha_imm` of the dying cancer cells) - waking up the patient's own T cells to hunt down CAR-negative (`alpha_CAR = 0`) escape clones!
@@ -6188,8 +6188,8 @@ In-place killing for every i in Set_int and s in Set_live:
   Scale Mac_i, E_iA, E_iX, E_CAR_iA, E_CAR_iX by (1 - f_int_i)
 
 Immediate post-intervention hooks at t_int+ (with mode = ablation_necrosis):
-  - Feed TrueDeath_ablate_i,s into VolDead_inflow_i, deathWaterRate_i (Step 11.5),
-    Prod_lysis (Step 17.3), and Ag_tot (Step 18.1).
+  - Feed TrueDeath_ablate_i,s into VolDead_inflow_i, deathWaterRate_i (Eq. 11.5),
+    Prod_lysis (Eq. 17.3), and Ag_tot (Eq. 18.1).
   - Add TrueDeath_ablate_i,s into TrueDeath_i,s(t + dt, ablation_necrosis) for next step's Step 1a.
   - Immediately update VolDead_i <- VolDead_i + VolDead_inflow_i,
     VolFluid_i <- VolFluid_i + deathWaterRate_i * dt, then recompute VolCell_i and V_phys_i.
@@ -6219,7 +6219,7 @@ Lethal core (f_int_i near 1):
 ```
 
 - **Why this term exists:** Cooking or freezing tissue thromboses and destroys blood capillaries inside the lethal core while leaving cooked collagen fibers (`ECMamt_i`) physically standing in place.
-- **Why this math form:** Reclassifying ablated core boxes from `Set_Nc` to `Set_Np` (and moving their `AV_q(i)`, `Amt_q` out of central blood `c`) while dropping `L_vasc_i` and `k_inf_i` toward `0` captures real post-ablation pathophysiology: systemic drugs and blood macrophages can no longer jump straight into the dead core from capillaries - macrophages must infiltrate from the viable outer rim and gradually chew through `VolDead_i` via Step 11.6.
+- **Why this math form:** Reclassifying ablated core boxes from `Set_Nc` to `Set_Np` (and moving their `AV_q(i)`, `Amt_q` out of central blood `c`) while dropping `L_vasc_i` and `k_inf_i` toward `0` captures real post-ablation pathophysiology: systemic drugs and blood macrophages can no longer jump straight into the dead core from capillaries - macrophages must infiltrate from the viable outer rim and gradually chew through `VolDead_i` via Eq. 11.6.
 - **Edge case:** Retaining `ECMamt_i` keeps `phi_solid_i` realistic so the ablated mass shrinks gradually over weeks on simulated MRI (matching clinical post-ablation imaging) instead of vanishing instantaneously.
 
 ##### Part C - Immediate `t_int+` Bookkeeping (Closing Step 21's Timing Loop)
@@ -6232,7 +6232,7 @@ Recompute VolCell_i and V_phys_i
 ```
 
 - **Why this term exists:** In Step 21's causal execution order, physical interventions run in Step 4 - *after* Step 2 has already finished updating Markov volumes for `[t, t + dt]`. If we waited for the next step without updating volumes immediately, `VolCell_i` would drop while `VolDead_i` and `VolFluid_i` stayed stale, causing a one-step volume conservation leak and a false pressure drop at the start of the next step.
-- **Why this math form:** Immediately transferring the exact pre-death cell volume into `VolDead_i` (fraction `gamma_debris`) plus `VolFluid_i` (fraction `1 - gamma_debris`) preserves `V_phys_i(t_int+) = V_phys_i(t_int-)` identically at the instant of ablation. Adding `TrueDeath_ablate_i,s` into `TrueDeath_i,s(t + dt, ablation_necrosis)` guarantees that the very next step's Step 1a fires a massive **in-situ vaccine** burst into `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) - especially strong for cryoablation, where intact frozen-thawed tumor antigens carry high `w_imm(ablation_necrosis)` to prime systemic T cells!
+- **Why this math form:** Immediately transferring the exact pre-death integer-cell volume into `VolDead_i` (fraction `gamma_debris`) plus `VolFluid_i` (fraction `1 - gamma_debris`) preserves integer-cell physical volume identically at `t_int+` (with killed continuous immune pools omitted from `VolDead_inflow_i`). Adding `TrueDeath_ablate_i,s` into `TrueDeath_i,s(t + dt, ablation_necrosis)` guarantees that the very next step's Step 1a fires a massive **in-situ vaccine** burst into `Prod_lysis` (Step 17c) and `Ag_tot` (Step 18a) - especially strong for cryoablation, where intact frozen-thawed tumor antigens carry high `w_imm(ablation_necrosis)` to prime systemic T cells!
 - **Edge case:** Because `deathWaterRate_i * dt >= 0`, immediate post-ablation fluid release can never violate `VolFluid_min_i`; instead, it naturally creates localized post-ablation edema (`P_fluid_i` rise) as ruptured necrotic cells spill water.
 
 **How the parts interact:** Contrasting Equations 20.1 and 20.2 reveals why surgery and ablation behave completely differently in combination with immunotherapy: surgery removes the mass cleanly without immune priming, whereas ablation leaves behind an avascular, slowly clearing necrotic depot that acts as a massive antigen-and-DAMP beacon (`Ag_tot`, `Prod_lysis`) capable of sparking systemic T-cell synergy with checkpoint inhibitors.
